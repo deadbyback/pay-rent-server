@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: payrent
+          POSTGRES_PASSWORD: payrent
+          POSTGRES_DB: payrent_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U payrent"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      PAYRENT_TEST_DATABASE_URL: postgres://payrent:payrent@localhost:5432/payrent_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check go.mod is tidy
+        run: go mod tidy -diff
+      - name: Vet
+        run: go vet ./...
+      - name: Lint
+        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+      - name: Test
+        run: go test -race -count=1 ./...
+
+  image:
+    name: Build image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build --build-arg VERSION=${GITHUB_SHA::12} -t pay-rent-server:ci .
+      - name: Smoke test
+        run: docker run --rm pay-rent-server:ci version
