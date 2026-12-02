@@ -1,0 +1,5 @@
+.env
+/bin/
+/vendor/
+*.test
+coverage.out

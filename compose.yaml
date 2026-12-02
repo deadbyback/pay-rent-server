@@ -1,0 +1,44 @@
+# Local development stack: PostgreSQL 18, SeaweedFS (S3 API) and the API.
+#   docker compose up -d postgres seaweedfs   # dependencies only, run the API with `go run`
+#   docker compose up --build                  # everything, API on http://localhost:8080
+# Production uses deploy/compose.yaml.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: payrent
+      POSTGRES_PASSWORD: payrent
+      POSTGRES_DB: payrent
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payrent"]
+      interval: 2s
+      retries: 30
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    command: server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=1024
+    ports: ["127.0.0.1:8333:8333"]
+    volumes: [seaweed:/data]
+
+  migrate:
+    build: .
+    command: ["migrate", "up"]
+    environment:
+      PAYRENT_DATABASE_URL: postgres://payrent:payrent@postgres:5432/payrent?sslmode=disable
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    build: .
+    environment:
+      PAYRENT_DATABASE_URL: postgres://payrent:payrent@postgres:5432/payrent?sslmode=disable
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      seaweedfs: {condition: service_started}
+
+volumes:
+  pgdata:
+  seaweed:
