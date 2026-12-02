@@ -6,11 +6,23 @@
 
 ## Состояние
 
-Каркас: HTTP-сервер, конфигурация, логи, Sentry, миграции, `/healthz` и `/readyz`, локальный стек, CI. Вход, синхронизация и фото — следующие шаги (BACKEND.md §15).
+Готово: каркас (HTTP, конфигурация, логи, Sentry, миграции, локальный стек, CI) и вход — email с одноразовым кодом и Google, сессии устройств, JWT access (15 минут) и ротируемый refresh (90 дней) с защитой от повторного использования. Синхронизация и фото — следующие шаги (BACKEND.md §15).
+
+### Как устроен вход
+
+| Эндпоинт | Что делает |
+|---|---|
+| `POST /v1/auth/email/start` | шлёт 6-значный код (10 минут, 5 попыток); всегда 204, чтобы нельзя было проверить, есть ли аккаунт |
+| `POST /v1/auth/email/verify` | вход по коду, первый вход создаёт аккаунт (`is_new_user`) |
+| `POST /v1/auth/google` | вход по ID-токену из Credential Manager; аккаунт с тем же email получает привязку Google |
+| `POST /v1/auth/refresh` | новая пара токенов; старый refresh позже 60 секунд после ротации = утечка, сессия отзывается |
+| `POST /v1/auth/logout`, `GET/PATCH /v1/me`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}` | выход, профиль, устройства |
+
+Локально письма не отправляются: при `PAYRENT_MAILER=log` код пишется в лог API (`docker compose logs api`). В проде лог-почта запрещена конфигурацией.
 
 ## Стек
 
-Go 1.27 · chi · PostgreSQL 18 (pgx, goose; sqlc — с первыми запросами) · SeaweedFS (S3 API) · OpenAPI 3.1 · Docker.
+Go 1.27 · chi · PostgreSQL 18 (pgx, sqlc, goose) · SeaweedFS (S3 API) · OpenAPI 3.1 + oapi-codegen · JWT (EdDSA) · Docker.
 
 ## Запуск локально
 
@@ -39,6 +51,7 @@ go run ./cmd/api serve
 | `api migrate up` | применить миграции (перед выкладкой новой версии) |
 | `api migrate status` | список миграций и их состояние |
 | `api version` | версия сборки |
+| `api keygen` | новый ключ для `PAYRENT_JWT_SIGNING_KEY` |
 
 ## Настройки
 
@@ -51,6 +64,12 @@ go run ./cmd/api serve
 | `PAYRENT_DATABASE_URL` | — | обязательно |
 | `PAYRENT_SENTRY_DSN` | — | ошибки в Sentry (EU), без персональных данных |
 | `PAYRENT_SHUTDOWN_TIMEOUT` | `15s` | |
+| `PAYRENT_TRUST_PROXY_HEADERS` | `false` | `true` за Caddy: IP клиента из `X-Forwarded-For` (для лимитов) |
+| `PAYRENT_JWT_SIGNING_KEY` | временный | ключ подписи access-токенов, 32 байта base64; сгенерировать: `api keygen`. Обязателен в prod |
+| `PAYRENT_CODE_SECRET` | dev-значение | секрет HMAC для кодов из писем, от 32 символов в prod |
+| `PAYRENT_GOOGLE_CLIENT_IDS` | — | OAuth client ID (web/server), через запятую; пусто — вход через Google выключен |
+| `PAYRENT_MAILER` | `log` | `log` (только локально, код в логе) или `brevo` |
+| `PAYRENT_BREVO_API_KEY`, `PAYRENT_MAIL_FROM`, `PAYRENT_MAIL_FROM_NAME` | —, —, `Pay Rent` | отправка писем через Brevo |
 
 ## Тесты и линт
 
@@ -62,9 +81,16 @@ PAYRENT_TEST_DATABASE_URL="postgres://payrent:payrent@localhost:5432/payrent_tes
 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 ```
 
+## Кодогенерация
+
+- Контракт → сервер: `go generate ./internal/httpapi/gen` (oapi-codegen, strict server).
+- SQL → Go: `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate` (запросы в `internal/store/queries`, схема из `migrations`).
+
+CI падает, если сгенерированный код устарел.
+
 ## Правила
 
-- Контракт API — [api/openapi.yaml](api/openapi.yaml), версии — теги `api-vX.Y.Z`. Изменение схемы данных: сначала PR сюда (миграция + контракт + тег), потом в приложение.
+- Контракт API — [api/openapi.yaml](api/openapi.yaml), версии — теги `api-vX.Y.Z` (текущая 0.2.0, тег ставится после мержа). Изменение схемы данных: сначала PR сюда (миграция + контракт + тег), потом в приложение.
 - Миграции только расширяющие; колонку удаляем через два релиза после того, как код перестал её использовать.
 - Коммиты — [Conventional Commits](https://www.conventionalcommits.org/ru/v1.0.0-beta.4/).
 - В логах и Sentry нет тел запросов, email и других персональных данных, только id пользователя.

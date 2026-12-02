@@ -1,0 +1,9 @@
+# Regenerate: go generate ./internal/httpapi/gen
+package: gen
+output: api.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  skip-prune: true

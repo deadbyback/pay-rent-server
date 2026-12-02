@@ -1,4 +1,5 @@
 // Package httpapi wires the HTTP routes and middleware of the public API.
+// Routes and request/response types are generated from api/openapi.yaml.
 package httpapi
 
 import (
@@ -10,6 +11,9 @@ import (
 	"github.com/getsentry/sentry-go"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/deadbyback/pay-rent-server/internal/auth"
+	"github.com/deadbyback/pay-rent-server/internal/httpapi/gen"
 )
 
 // Pinger reports whether a dependency is reachable; *pgxpool.Pool fits.
@@ -21,7 +25,11 @@ type Pinger interface {
 type Deps struct {
 	Log     *slog.Logger
 	DB      Pinger
+	Auth    *auth.Service
 	Release string
+	// TrustProxyHeaders takes the client IP from X-Forwarded-For. Enable only
+	// behind exactly one proxy that sets it (Caddy in production).
+	TrustProxyHeaders bool
 }
 
 // maxBodyBytes caps request bodies; sync pushes are at most 1 MB.
@@ -31,6 +39,13 @@ const maxBodyBytes = 2 << 20
 func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
+	if d.TrustProxyHeaders {
+		// Caddy is the single proxy: the last X-Forwarded-For entry is the
+		// client it saw.
+		r.Use(middleware.ClientIPFromXFFTrustedProxies(1))
+	} else {
+		r.Use(middleware.ClientIPFromRemoteAddr)
+	}
 	r.Use(recoverer(d.Log))
 	r.Use(requestLogger(d.Log))
 	r.Use(middleware.Timeout(30 * time.Second))
@@ -40,33 +55,27 @@ func NewRouter(d Deps) http.Handler {
 			next.ServeHTTP(w, req)
 		})
 	})
+	r.Use(withClient)
 
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
-		writeProblem(w, http.StatusNotFound, "not_found", "")
+		writeProblem(w, http.StatusNotFound, "not_found")
 	})
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
-		writeProblem(w, http.StatusMethodNotAllowed, "method_not_allowed", "")
+		writeProblem(w, http.StatusMethodNotAllowed, "method_not_allowed")
 	})
 
-	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "release": d.Release})
+	strict := gen.NewStrictHandlerWithOptions(
+		&server{db: d.DB, auth: d.Auth, release: d.Release},
+		[]gen.StrictMiddlewareFunc{requireAuth(d.Auth)},
+		gen.StrictHTTPServerOptions{
+			RequestErrorHandlerFunc:  requestErrorHandler,
+			ResponseErrorHandlerFunc: responseErrorHandler(d.Log),
+		},
+	)
+	return gen.HandlerWithOptions(strict, gen.ChiServerOptions{
+		BaseRouter:       r,
+		ErrorHandlerFunc: requestErrorHandler,
 	})
-	r.Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
-		ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
-		defer cancel()
-		if err := d.DB.Ping(ctx); err != nil {
-			d.Log.WarnContext(ctx, "readiness: database unavailable", "error", err)
-			writeProblem(w, http.StatusServiceUnavailable, "database_unavailable", "")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
-	})
-
-	r.Route("/v1", func(_ chi.Router) {
-		// Auth, sync, photos and the rest arrive in the next steps
-		// (pay-rent docs/BACKEND.md §15).
-	})
-	return r
 }
 
 func requestLogger(log *slog.Logger) func(http.Handler) http.Handler {
@@ -101,7 +110,7 @@ func recoverer(log *slog.Logger) func(http.Handler) http.Handler {
 				}
 				sentry.CurrentHub().Clone().RecoverWithContext(r.Context(), rec)
 				log.ErrorContext(r.Context(), "panic", "panic", rec, "path", r.URL.Path)
-				writeProblem(w, http.StatusInternalServerError, "internal", "")
+				writeProblem(w, http.StatusInternalServerError, "internal")
 			}()
 			next.ServeHTTP(w, r)
 		})

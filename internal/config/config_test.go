@@ -27,6 +27,16 @@ func TestLoadErrors(t *testing.T) {
 		"missing database":  {},
 		"unknown env":       {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_ENV": "staging"},
 		"bad shutdown time": {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_SHUTDOWN_TIMEOUT": "soon"},
+		"bad signing key":   {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_JWT_SIGNING_KEY": "c2hvcnQ="},
+		"brevo without key": {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_MAILER": "brevo"},
+		"prod without secrets": {
+			"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_ENV": "prod",
+		},
+		"prod with log mailer": {
+			"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_ENV": "prod",
+			"PAYRENT_JWT_SIGNING_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+			"PAYRENT_CODE_SECRET":     "0123456789abcdef0123456789abcdef",
+		},
 	}
 	for name, values := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -34,5 +44,24 @@ func TestLoadErrors(t *testing.T) {
 				t.Fatal("expected an error")
 			}
 		})
+	}
+}
+
+func TestLoadProd(t *testing.T) {
+	cfg, err := load(env(map[string]string{
+		"PAYRENT_DATABASE_URL":      "postgres://x",
+		"PAYRENT_ENV":               "prod",
+		"PAYRENT_JWT_SIGNING_KEY":   "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		"PAYRENT_CODE_SECRET":       "0123456789abcdef0123456789abcdef",
+		"PAYRENT_MAILER":            "brevo",
+		"PAYRENT_BREVO_API_KEY":     "key",
+		"PAYRENT_MAIL_FROM":         "no-reply@example.com",
+		"PAYRENT_GOOGLE_CLIENT_IDS": " a.apps.googleusercontent.com , ,b ",
+	}))
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if len(cfg.JWTSigningKey) != 32 || len(cfg.GoogleClientIDs) != 2 || cfg.GoogleClientIDs[0] != "a.apps.googleusercontent.com" {
+		t.Errorf("unexpected config: %+v", cfg)
 	}
 }

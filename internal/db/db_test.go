@@ -1,34 +1,23 @@
-package db
+package db_test
 
 import (
 	"context"
-	"os"
 	"testing"
+
+	"github.com/deadbyback/pay-rent-server/internal/db"
+	"github.com/deadbyback/pay-rent-server/internal/testdb"
 )
 
-// Runs only when PAYRENT_TEST_DATABASE_URL points to a disposable database
-// (CI provides one; locally: docker compose up -d postgres, see README).
-func TestMigrationsUpDownUp(t *testing.T) {
-	url := os.Getenv("PAYRENT_TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("PAYRENT_TEST_DATABASE_URL is not set")
-	}
+func TestMigrationsDownUp(t *testing.T) {
+	pool := testdb.Open(t, "test_db_migrations") // already migrated up
 	ctx := context.Background()
-	pool, err := Open(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
 
-	provider, closeDB, err := Migrator(pool)
+	provider, closeDB, err := db.Migrator(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = closeDB() }()
 
-	if _, err := provider.Up(ctx); err != nil {
-		t.Fatalf("up: %v", err)
-	}
 	if _, err := provider.DownTo(ctx, 0); err != nil {
 		t.Fatalf("down: %v", err)
 	}
