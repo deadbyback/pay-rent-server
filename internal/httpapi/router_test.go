@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/deadbyback/pay-rent-server/internal/httpapi/gen"
 )
 
 type fakeDB struct{ err error }
@@ -70,6 +72,7 @@ func TestProblemResponses(t *testing.T) {
 	}{
 		{http.MethodGet, "/v1/nope", "not_found", http.StatusNotFound},
 		{http.MethodPost, "/healthz", "method_not_allowed", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/v1/me", "unauthorized", http.StatusUnauthorized},
 	}
 	for _, tt := range tests {
 		rec := do(t, h, tt.method, tt.path)
@@ -79,7 +82,7 @@ func TestProblemResponses(t *testing.T) {
 		if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
 			t.Errorf("%s %s: content type = %q", tt.method, tt.path, ct)
 		}
-		var p Problem
+		var p gen.Problem
 		if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || p.Code != tt.code {
 			t.Errorf("%s %s: problem = %+v, err = %v", tt.method, tt.path, p, err)
 		}

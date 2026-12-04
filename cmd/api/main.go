@@ -4,10 +4,12 @@
 //	api migrate up     apply pending migrations
 //	api migrate status list migrations and their state
 //	api version        print the build version
+//	api keygen         print a new PAYRENT_JWT_SIGNING_KEY
 package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,6 +19,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/deadbyback/pay-rent-server/internal/auth"
 	"github.com/deadbyback/pay-rent-server/internal/config"
 	"github.com/deadbyback/pay-rent-server/internal/db"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi"
@@ -26,7 +31,7 @@ import (
 // version is set at build time: -ldflags "-X main.version=..."
 var version = "dev"
 
-const usage = "usage: api serve | api migrate up|status | api version"
+const usage = "usage: api serve | api migrate up|status | api version | api keygen"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -39,8 +44,16 @@ func run(args []string) error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
-	if args[0] == "version" {
+	switch args[0] {
+	case "version":
 		fmt.Println(version)
+		return nil
+	case "keygen":
+		key, err := auth.GenerateSigningKey()
+		if err != nil {
+			return err
+		}
+		fmt.Println(key)
 		return nil
 	}
 
@@ -82,9 +95,20 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	authSvc, err := newAuthService(cfg, pool, log)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(httpapi.Deps{Log: log, DB: pool, Release: cfg.Release}),
+		Addr: cfg.HTTPAddr,
+		Handler: httpapi.NewRouter(httpapi.Deps{
+			Log:               log,
+			DB:                pool,
+			Auth:              authSvc,
+			Release:           cfg.Release,
+			TrustProxyHeaders: cfg.TrustProxyHeaders,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
@@ -110,6 +134,44 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+func newAuthService(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) (*auth.Service, error) {
+	key := cfg.JWTSigningKey
+	if key == nil {
+		log.Warn("PAYRENT_JWT_SIGNING_KEY is not set: using a temporary key, tokens stop working on restart")
+		raw, err := auth.GenerateSigningKey()
+		if err != nil {
+			return nil, err
+		}
+		key, _ = base64.StdEncoding.DecodeString(raw)
+	}
+	tokens, err := auth.NewTokenIssuer(key, time.Now)
+	if err != nil {
+		return nil, err
+	}
+
+	httpClient := &http.Client{Timeout: 15 * time.Second}
+	var mailer auth.Mailer = auth.LogMailer{Log: log}
+	if cfg.Mailer == "brevo" {
+		mailer = auth.BrevoMailer{APIKey: cfg.BrevoAPIKey, FromEmail: cfg.MailFrom, FromName: cfg.MailFromName, Client: httpClient}
+	}
+
+	var google auth.GoogleTokenVerifier
+	if len(cfg.GoogleClientIDs) > 0 {
+		google = auth.NewGoogleVerifier(cfg.GoogleClientIDs, auth.GoogleJWKSURL, httpClient, time.Now)
+	} else {
+		log.Info("PAYRENT_GOOGLE_CLIENT_IDS is not set: Google sign-in is off")
+	}
+
+	return auth.NewService(auth.Config{
+		Pool:       pool,
+		Tokens:     tokens,
+		Google:     google,
+		Mailer:     mailer,
+		CodeSecret: cfg.CodeSecret,
+		Log:        log,
+	}), nil
 }
 
 func migrate(ctx context.Context, cfg config.Config, log *slog.Logger, cmd string) error {

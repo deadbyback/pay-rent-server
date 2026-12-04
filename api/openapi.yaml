@@ -1,9 +1,11 @@
 openapi: 3.1.0
 info:
   title: Pay Rent API
-  version: 0.1.0
+  version: 0.2.0
   description: |
-    Contract between the Pay Rent app and server. This file is the source of
+    Contract between the Pay Rent app and server. The app sends
+    Accept-Language (en, uk, ru) with every request: it picks the language
+    of emails and of a new account. This file is the source of
     truth: the server generates handler interfaces from it and the app keeps a
     copy of a tagged version (api-vX.Y.Z) to generate its client.
     Design: pay-rent docs/BACKEND.md and docs/adr/0011 there.
@@ -44,7 +46,183 @@ paths:
                   status: {type: string, const: ready}
         "503":
           $ref: "#/components/responses/Problem"
+  /v1/auth/email/start:
+    post:
+      summary: Send a one-time sign-in code by email
+      description: |
+        Always answers 204 for a well-formed address, whether or not an
+        account exists. A new code replaces the previous one. Limits: 5 codes
+        per address per hour, 20 requests per IP per hour.
+      operationId: startEmailSignIn
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EmailStartRequest"}
+      responses:
+        "204": {description: Code sent (or silently ignored)}
+        "400": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
+  /v1/auth/email/verify:
+    post:
+      summary: Sign in with the emailed code
+      description: |
+        Creates the account on first sign-in. A code is valid for 10 minutes
+        and 5 attempts.
+      operationId: verifyEmailSignIn
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EmailVerifyRequest"}
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthResult"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
+  /v1/auth/google:
+    post:
+      summary: Sign in with a Google ID token
+      description: |
+        The token comes from Android Credential Manager. Its audience must be
+        the server's OAuth client ID and the email must be verified. An
+        existing account with the same email gets Google linked to it.
+      operationId: googleSignIn
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GoogleSignInRequest"}
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthResult"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
+  /v1/auth/refresh:
+    post:
+      summary: Exchange a refresh token for a new token pair
+      description: |
+        Every refresh returns a new refresh token and retires the old one.
+        Presenting a retired token later than 60 seconds after its rotation
+        means it leaked: the whole session is revoked (code refresh_reused).
+        Within those 60 seconds (a retry after a lost response) the answer is
+        401 refresh_superseded and the session stays.
+      operationId: refreshTokens
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RefreshRequest"}
+      responses:
+        "200":
+          description: New token pair
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuthResult"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+  /v1/auth/logout:
+    post:
+      summary: Sign out on this device (revokes the current session)
+      operationId: logout
+      tags: [auth]
+      security: [{bearerAuth: []}]
+      responses:
+        "204": {description: Signed out}
+        "401": {$ref: "#/components/responses/Problem"}
+  /v1/me:
+    get:
+      summary: The signed-in user
+      operationId: getMe
+      tags: [account]
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/User"}
+        "401": {$ref: "#/components/responses/Problem"}
+    patch:
+      summary: Change account settings
+      operationId: updateMe
+      tags: [account]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UpdateMeRequest"}
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/User"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+  /v1/me/sessions:
+    get:
+      summary: Devices signed in to the account
+      operationId: listSessions
+      tags: [account]
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Active sessions, most recently used first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items: {$ref: "#/components/schemas/Session"}
+        "401": {$ref: "#/components/responses/Problem"}
+  /v1/me/sessions/{sessionId}:
+    delete:
+      summary: Sign a device out
+      operationId: revokeSession
+      tags: [account]
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "204": {description: Session revoked}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from AuthResult, valid for 15 minutes.
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: Language of the email (en, uk, ru); defaults to en.
+      schema: {type: string}
   responses:
     Problem:
       description: Error (RFC 9457)
@@ -52,6 +230,80 @@ components:
         application/problem+json:
           schema: {$ref: "#/components/schemas/Problem"}
   schemas:
+    Locale:
+      type: string
+      enum: [en, uk, ru]
+    Device:
+      type: object
+      required: [platform]
+      properties:
+        name: {type: string, maxLength: 100, description: "Shown in the device list, e.g. Pixel 8"}
+        platform: {type: string, enum: [android, ios, web]}
+        app_version: {type: string, maxLength: 50}
+        schema_version: {type: integer, minimum: 1, description: Local database schema version}
+    EmailStartRequest:
+      type: object
+      required: [email]
+      properties:
+        email: {type: string, maxLength: 254}
+    EmailVerifyRequest:
+      type: object
+      required: [email, code, device]
+      properties:
+        email: {type: string, maxLength: 254}
+        code: {type: string, pattern: "^[0-9]{6}$"}
+        device: {$ref: "#/components/schemas/Device"}
+    GoogleSignInRequest:
+      type: object
+      required: [id_token, device]
+      properties:
+        id_token: {type: string, maxLength: 8192}
+        device: {$ref: "#/components/schemas/Device"}
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: {type: string, maxLength: 200}
+    AuthResult:
+      type: object
+      required: [token_type, access_token, access_expires_at, refresh_token, refresh_expires_at, session_id, user, is_new_user]
+      properties:
+        token_type: {type: string, const: Bearer}
+        access_token: {type: string}
+        access_expires_at: {type: string, format: date-time}
+        refresh_token: {type: string}
+        refresh_expires_at: {type: string, format: date-time}
+        session_id: {type: string, format: uuid}
+        user: {$ref: "#/components/schemas/User"}
+        is_new_user:
+          type: boolean
+          description: The account was created by this sign-in; the app uploads local data.
+    User:
+      type: object
+      required: [id, email, locale, created_at, sign_in_methods]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        locale: {$ref: "#/components/schemas/Locale"}
+        created_at: {type: string, format: date-time}
+        sign_in_methods:
+          type: array
+          items: {type: string, enum: [email, google, apple]}
+    UpdateMeRequest:
+      type: object
+      properties:
+        locale: {$ref: "#/components/schemas/Locale"}
+    Session:
+      type: object
+      required: [id, platform, created_at, last_seen_at, current]
+      properties:
+        id: {type: string, format: uuid}
+        device_name: {type: string}
+        platform: {type: string, enum: [android, ios, web]}
+        app_version: {type: string}
+        created_at: {type: string, format: date-time}
+        last_seen_at: {type: string, format: date-time}
+        current: {type: boolean, description: The session making this request}
     Problem:
       type: object
       required: [type, title, status, code]
@@ -61,5 +313,10 @@ components:
         status: {type: integer}
         code:
           type: string
-          description: Machine-readable error code, e.g. database_unavailable
+          description: |
+            Machine-readable error code: invalid_request, invalid_email,
+            invalid_code, invalid_token, invalid_refresh_token, refresh_reused,
+            refresh_superseded, unauthorized, rate_limited, not_found,
+            method_not_allowed, google_unavailable, database_unavailable,
+            internal
         detail: {type: string}
