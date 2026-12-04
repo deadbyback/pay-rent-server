@@ -55,7 +55,7 @@ go run ./cmd/api serve
 
 ## Настройки
 
-Только переменные окружения, пример — [.env.example](.env.example). Секреты в репозиторий не попадают.
+Только переменные окружения, пример — [.env.example](.env.example). Секреты в репозиторий не попадают. Где взять ключи для прода (Brevo, Google OAuth, домен) — [docs/PRODUCTION-KEYS.md](docs/PRODUCTION-KEYS.md).
 
 | Переменная | По умолчанию | |
 |---|---|---|
