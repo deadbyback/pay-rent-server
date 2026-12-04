@@ -93,7 +93,7 @@ func load(getenv func(string) string) (Config, error) {
 	cfg.Mailer = withDefault(getenv("PAYRENT_MAILER"), "log")
 	cfg.BrevoAPIKey = getenv("PAYRENT_BREVO_API_KEY")
 	cfg.MailFrom = getenv("PAYRENT_MAIL_FROM")
-	cfg.MailFromName = withDefault(getenv("PAYRENT_MAIL_FROM_NAME"), "Pay Rent")
+	cfg.MailFromName = withDefault(getenv("PAYRENT_MAIL_FROM_NAME"), "PayRent")
 
 	switch cfg.Mailer {
 	case "log":

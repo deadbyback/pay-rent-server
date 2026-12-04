@@ -1,6 +1,6 @@
 # pay-rent-server
 
-Сервер приложения [Pay Rent](https://github.com/deadbyback/pay-rent): аккаунты, синхронизация данных между устройствами, фото-доказательства, права на функции. Приложение работает и без него (local-first), сервер — реплика и транспорт.
+Сервер приложения [PayRent](https://github.com/deadbyback/pay-rent): аккаунты, синхронизация данных между устройствами, фото-доказательства, права на функции. Приложение работает и без него (local-first), сервер — реплика и транспорт.
 
 Проект и решения: [BACKEND.md](https://github.com/deadbyback/pay-rent/blob/main/docs/BACKEND.md) в репозитории приложения, серверные ADR — в [docs/adr](docs/adr/).
 
@@ -55,7 +55,7 @@ go run ./cmd/api serve
 
 ## Настройки
 
-Только переменные окружения, пример — [.env.example](.env.example). Секреты в репозиторий не попадают.
+Только переменные окружения, пример — [.env.example](.env.example). Секреты в репозиторий не попадают. Где взять ключи для прода (Brevo, Google OAuth, домен) — [docs/PRODUCTION-KEYS.md](docs/PRODUCTION-KEYS.md).
 
 | Переменная | По умолчанию | |
 |---|---|---|
@@ -69,7 +69,7 @@ go run ./cmd/api serve
 | `PAYRENT_CODE_SECRET` | dev-значение | секрет HMAC для кодов из писем, от 32 символов в prod |
 | `PAYRENT_GOOGLE_CLIENT_IDS` | — | OAuth client ID (web/server), через запятую; пусто — вход через Google выключен |
 | `PAYRENT_MAILER` | `log` | `log` (только локально, код в логе) или `brevo` |
-| `PAYRENT_BREVO_API_KEY`, `PAYRENT_MAIL_FROM`, `PAYRENT_MAIL_FROM_NAME` | —, —, `Pay Rent` | отправка писем через Brevo |
+| `PAYRENT_BREVO_API_KEY`, `PAYRENT_MAIL_FROM`, `PAYRENT_MAIL_FROM_NAME` | —, —, `PayRent` | отправка писем через Brevo |
 
 ## Тесты и линт
 

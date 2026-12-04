@@ -1,4 +1,4 @@
--- Pay Rent — черновик схемы PostgreSQL 18 для сервера (этап 3, с заделом под этап 4).
+-- PayRent — черновик схемы PostgreSQL 18 для сервера (этап 3, с заделом под этап 4).
 -- Это проект, а не миграция: при реализации разбивается на goose-миграции в репозитории pay-rent-server (migrations/); после этого истина — там.
 -- Правила — в pay-rent docs/BACKEND.md §6–7 (https://github.com/deadbyback/pay-rent/blob/main/docs/BACKEND.md).
 
