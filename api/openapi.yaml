@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Pay Rent API
+  title: PayRent API
   version: 0.2.0
   description: |
-    Contract between the Pay Rent app and server. The app sends
+    Contract between the PayRent app and server. The app sends
     Accept-Language (en, uk, ru) with every request: it picks the language
     of emails and of a new account. This file is the source of
     truth: the server generates handler interfaces from it and the app keeps a

@@ -1,4 +1,4 @@
-// Command api is the Pay Rent server: one binary with subcommands.
+// Command api is the PayRent server: one binary with subcommands.
 //
 //	api serve          run the HTTP API
 //	api migrate up     apply pending migrations
