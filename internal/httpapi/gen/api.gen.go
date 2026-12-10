@@ -6,6 +6,8 @@ package gen
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -24,6 +26,54 @@ const (
 func (e AuthResultTokenType) Valid() bool {
 	switch e {
 	case Bearer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChargeRowKind.
+const (
+	ChargeRowKindFixed       ChargeRowKind = "fixed"
+	ChargeRowKindPerArea     ChargeRowKind = "per_area"
+	ChargeRowKindPerCapacity ChargeRowKind = "per_capacity"
+	ChargeRowKindPerPerson   ChargeRowKind = "per_person"
+	ChargeRowKindPerUnit     ChargeRowKind = "per_unit"
+)
+
+// Valid indicates whether the value is a known member of the ChargeRowKind enum.
+func (e ChargeRowKind) Valid() bool {
+	switch e {
+	case ChargeRowKindFixed:
+		return true
+	case ChargeRowKindPerArea:
+		return true
+	case ChargeRowKindPerCapacity:
+		return true
+	case ChargeRowKindPerPerson:
+		return true
+	case ChargeRowKindPerUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChargeRowZone.
+const (
+	Any   ChargeRowZone = "any"
+	Day   ChargeRowZone = "day"
+	Night ChargeRowZone = "night"
+)
+
+// Valid indicates whether the value is a known member of the ChargeRowZone enum.
+func (e ChargeRowZone) Valid() bool {
+	switch e {
+	case Any:
+		return true
+	case Day:
+		return true
+	case Night:
 		return true
 	default:
 		return false
@@ -72,6 +122,117 @@ func (e Locale) Valid() bool {
 	}
 }
 
+// Defines values for MeterRowType.
+const (
+	ColdWater   MeterRowType = "cold_water"
+	Electricity MeterRowType = "electricity"
+	Gas         MeterRowType = "gas"
+	Heat        MeterRowType = "heat"
+	HotWater    MeterRowType = "hot_water"
+)
+
+// Valid indicates whether the value is a known member of the MeterRowType enum.
+func (e MeterRowType) Valid() bool {
+	switch e {
+	case ColdWater:
+		return true
+	case Electricity:
+		return true
+	case Gas:
+		return true
+	case Heat:
+		return true
+	case HotWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MeterSchemeRowScheme.
+const (
+	DayNight MeterSchemeRowScheme = "day_night"
+	Single   MeterSchemeRowScheme = "single"
+)
+
+// Valid indicates whether the value is a known member of the MeterSchemeRowScheme enum.
+func (e MeterSchemeRowScheme) Valid() bool {
+	switch e {
+	case DayNight:
+		return true
+	case Single:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PushResultStatus.
+const (
+	Applied   PushResultStatus = "applied"
+	Duplicate PushResultStatus = "duplicate"
+	Forbidden PushResultStatus = "forbidden"
+	Invalid   PushResultStatus = "invalid"
+	Stale     PushResultStatus = "stale"
+)
+
+// Valid indicates whether the value is a known member of the PushResultStatus enum.
+func (e PushResultStatus) Valid() bool {
+	switch e {
+	case Applied:
+		return true
+	case Duplicate:
+		return true
+	case Forbidden:
+		return true
+	case Invalid:
+		return true
+	case Stale:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadingRowSource.
+const (
+	Manual    ReadingRowSource = "manual"
+	Ocr       ReadingRowSource = "ocr"
+	OcrEdited ReadingRowSource = "ocr_edited"
+)
+
+// Valid indicates whether the value is a known member of the ReadingRowSource enum.
+func (e ReadingRowSource) Valid() bool {
+	switch e {
+	case Manual:
+		return true
+	case Ocr:
+		return true
+	case OcrEdited:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReminderRowType.
+const (
+	ReminderRowTypePayment  ReminderRowType = "payment"
+	ReminderRowTypeReadings ReminderRowType = "readings"
+)
+
+// Valid indicates whether the value is a known member of the ReminderRowType enum.
+func (e ReminderRowType) Valid() bool {
+	switch e {
+	case ReminderRowTypePayment:
+		return true
+	case ReminderRowTypeReadings:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionPlatform.
 const (
 	SessionPlatformAndroid SessionPlatform = "android"
@@ -87,6 +248,99 @@ func (e SessionPlatform) Valid() bool {
 	case SessionPlatformIos:
 		return true
 	case SessionPlatformWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatementLineRowKind.
+const (
+	StatementLineRowKindFixed       StatementLineRowKind = "fixed"
+	StatementLineRowKindPerArea     StatementLineRowKind = "per_area"
+	StatementLineRowKindPerCapacity StatementLineRowKind = "per_capacity"
+	StatementLineRowKindPerPerson   StatementLineRowKind = "per_person"
+	StatementLineRowKindPerUnit     StatementLineRowKind = "per_unit"
+)
+
+// Valid indicates whether the value is a known member of the StatementLineRowKind enum.
+func (e StatementLineRowKind) Valid() bool {
+	switch e {
+	case StatementLineRowKindFixed:
+		return true
+	case StatementLineRowKindPerArea:
+		return true
+	case StatementLineRowKindPerCapacity:
+		return true
+	case StatementLineRowKindPerPerson:
+		return true
+	case StatementLineRowKindPerUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatementRowStatus.
+const (
+	Closed StatementRowStatus = "closed"
+	Draft  StatementRowStatus = "draft"
+)
+
+// Valid indicates whether the value is a known member of the StatementRowStatus enum.
+func (e StatementRowStatus) Valid() bool {
+	switch e {
+	case Closed:
+		return true
+	case Draft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncTable.
+const (
+	SyncTableCharges        SyncTable = "charges"
+	SyncTableMeterSchemes   SyncTable = "meter_schemes"
+	SyncTableMeters         SyncTable = "meters"
+	SyncTablePayments       SyncTable = "payments"
+	SyncTablePhotos         SyncTable = "photos"
+	SyncTableProperties     SyncTable = "properties"
+	SyncTableReadings       SyncTable = "readings"
+	SyncTableReminders      SyncTable = "reminders"
+	SyncTableStatementLines SyncTable = "statement_lines"
+	SyncTableStatements     SyncTable = "statements"
+	SyncTableSubmissions    SyncTable = "submissions"
+	SyncTableTariffRates    SyncTable = "tariff_rates"
+)
+
+// Valid indicates whether the value is a known member of the SyncTable enum.
+func (e SyncTable) Valid() bool {
+	switch e {
+	case SyncTableCharges:
+		return true
+	case SyncTableMeterSchemes:
+		return true
+	case SyncTableMeters:
+		return true
+	case SyncTablePayments:
+		return true
+	case SyncTablePhotos:
+		return true
+	case SyncTableProperties:
+		return true
+	case SyncTableReadings:
+		return true
+	case SyncTableReminders:
+		return true
+	case SyncTableStatementLines:
+		return true
+	case SyncTableStatements:
+		return true
+	case SyncTableSubmissions:
+		return true
+	case SyncTableTariffRates:
 		return true
 	default:
 		return false
@@ -161,6 +415,30 @@ type AuthResult struct {
 // AuthResultTokenType defines model for AuthResult.TokenType.
 type AuthResultTokenType string
 
+// ChargeRow defines model for ChargeRow.
+type ChargeRow struct {
+	ActiveMonths   int                 `json:"active_months"`
+	AnnualCapacity *Decimal            `json:"annual_capacity"`
+	CreatedAt      time.Time           `json:"created_at"`
+	DeletedAt      *time.Time          `json:"deleted_at"`
+	Id             openapi_types.UUID  `json:"id"`
+	Kind           ChargeRowKind       `json:"kind"`
+	MeterId        *openapi_types.UUID `json:"meter_id"`
+	PropertyId     openapi_types.UUID  `json:"property_id"`
+	Title          string              `json:"title"`
+	UpdatedAt      time.Time           `json:"updated_at"`
+	Zone           ChargeRowZone       `json:"zone"`
+}
+
+// ChargeRowKind defines model for ChargeRow.Kind.
+type ChargeRowKind string
+
+// ChargeRowZone defines model for ChargeRow.Zone.
+type ChargeRowZone string
+
+// Decimal Decimal number as text, up to 12 digits before and after the point.
+type Decimal = string
+
 // Device defines model for Device.
 type Device struct {
 	AppVersion *string `json:"app_version,omitempty"`
@@ -197,13 +475,79 @@ type GoogleSignInRequest struct {
 // Locale defines model for Locale.
 type Locale string
 
+// MeterRow defines model for MeterRow.
+type MeterRow struct {
+	CreatedAt      time.Time           `json:"created_at"`
+	DeletedAt      *time.Time          `json:"deleted_at"`
+	Digits         int                 `json:"digits"`
+	FractionDigits int                 `json:"fraction_digits"`
+	Id             openapi_types.UUID  `json:"id"`
+	InitialPhotoId *openapi_types.UUID `json:"initial_photo_id"`
+
+	// InitialValue Decimal number as text, up to 12 digits before and after the point.
+	InitialValue      Decimal             `json:"initial_value"`
+	InitialValueNight *Decimal            `json:"initial_value_night"`
+	InstalledAt       time.Time           `json:"installed_at"`
+	PropertyId        openapi_types.UUID  `json:"property_id"`
+	ReplacedById      *openapi_types.UUID `json:"replaced_by_id"`
+	Serial            *string             `json:"serial"`
+	SubmitFromDay     *int                `json:"submit_from_day"`
+	SubmitToDay       *int                `json:"submit_to_day"`
+	SupplierAccount   *string             `json:"supplier_account"`
+	SupplierId        *string             `json:"supplier_id"`
+	SupplierLink      *string             `json:"supplier_link"`
+	SupplierName      *string             `json:"supplier_name"`
+	Type              MeterRowType        `json:"type"`
+	Unit              string              `json:"unit"`
+	UpdatedAt         time.Time           `json:"updated_at"`
+}
+
+// MeterRowType defines model for MeterRow.Type.
+type MeterRowType string
+
+// MeterSchemeRow defines model for MeterSchemeRow.
+type MeterSchemeRow struct {
+	CreatedAt time.Time            `json:"created_at"`
+	DeletedAt *time.Time           `json:"deleted_at"`
+	Id        openapi_types.UUID   `json:"id"`
+	MeterId   openapi_types.UUID   `json:"meter_id"`
+	Scheme    MeterSchemeRowScheme `json:"scheme"`
+	UpdatedAt time.Time            `json:"updated_at"`
+	ValidFrom time.Time            `json:"valid_from"`
+}
+
+// MeterSchemeRowScheme defines model for MeterSchemeRow.Scheme.
+type MeterSchemeRowScheme string
+
+// PaymentRow defines model for PaymentRow.
+type PaymentRow struct {
+	AmountMinor int64              `json:"amount_minor"`
+	CreatedAt   time.Time          `json:"created_at"`
+	DeletedAt   *time.Time         `json:"deleted_at"`
+	Id          openapi_types.UUID `json:"id"`
+	Note        *string            `json:"note"`
+	PaidAt      time.Time          `json:"paid_at"`
+	StatementId openapi_types.UUID `json:"statement_id"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
+// PhotoRow defines model for PhotoRow.
+type PhotoRow struct {
+	CreatedAt time.Time          `json:"created_at"`
+	DeletedAt *time.Time         `json:"deleted_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Sha256    string             `json:"sha256"`
+	TakenAt   time.Time          `json:"taken_at"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	// Code Machine-readable error code: invalid_request, invalid_email,
 	// invalid_code, invalid_token, invalid_refresh_token, refresh_reused,
 	// refresh_superseded, unauthorized, rate_limited, not_found,
 	// method_not_allowed, google_unavailable, database_unavailable,
-	// internal
+	// payload_too_large, invalid_cursor, upgrade_required, internal
 	Code   string  `json:"code"`
 	Detail *string `json:"detail,omitempty"`
 	Status int     `json:"status"`
@@ -211,10 +555,166 @@ type Problem struct {
 	Type   string  `json:"type"`
 }
 
+// PropertyRow defines model for PropertyRow.
+type PropertyRow struct {
+	Address    *string            `json:"address"`
+	AreaM2     *Decimal           `json:"area_m2"`
+	City       *string            `json:"city"`
+	CreatedAt  time.Time          `json:"created_at"`
+	Currency   string             `json:"currency"`
+	DeletedAt  *time.Time         `json:"deleted_at"`
+	Id         openapi_types.UUID `json:"id"`
+	Name       string             `json:"name"`
+	RegionCode *string            `json:"region_code"`
+	Residents  int                `json:"residents"`
+	UpdatedAt  time.Time          `json:"updated_at"`
+}
+
+// PullChange defines model for PullChange.
+type PullChange struct {
+	PropertyId openapi_types.UUID `json:"property_id"`
+
+	// Row A row of the table named next to it: one of the *Row schemas below.
+	// Every column is present; nullable ones are null when empty. Ids are
+	// UUIDs chosen by the app (v7); a statement's id is a v5 UUID of
+	// "<property_id>/<period>" in namespace 7c406aa1-214b-4acb-abfa-2ce37257ba93
+	// (the server checks it).
+	Row SyncRow `json:"row"`
+
+	// Table Tables in the order parents come first. The tables of a property, the
+	// photos of a reading and so on.
+	Table   SyncTable `json:"table"`
+	Version int64     `json:"version"`
+}
+
+// PullResponse defines model for PullResponse.
+type PullResponse struct {
+	Changes []PullChange `json:"changes"`
+
+	// Cursor Opaque; send it back as is
+	Cursor  string               `json:"cursor"`
+	HasMore bool                 `json:"has_more"`
+	Revoked []openapi_types.UUID `json:"revoked"`
+}
+
+// PushChange defines model for PushChange.
+type PushChange struct {
+	// PropertyId The property the row belongs to. Required for photos, which have no
+	// parent that tells it; for other rows the server derives it and a
+	// different value is rejected.
+	PropertyId *openapi_types.UUID `json:"property_id,omitempty"`
+
+	// Row A row of the table named next to it: one of the *Row schemas below.
+	// Every column is present; nullable ones are null when empty. Ids are
+	// UUIDs chosen by the app (v7); a statement's id is a v5 UUID of
+	// "<property_id>/<period>" in namespace 7c406aa1-214b-4acb-abfa-2ce37257ba93
+	// (the server checks it).
+	Row SyncRow `json:"row"`
+
+	// Table Tables in the order parents come first. The tables of a property, the
+	// photos of a reading and so on.
+	Table SyncTable `json:"table"`
+}
+
+// PushRequest defines model for PushRequest.
+type PushRequest struct {
+	Changes []PushChange `json:"changes"`
+}
+
+// PushResponse defines model for PushResponse.
+type PushResponse struct {
+	Results []PushResult `json:"results"`
+}
+
+// PushResult defines model for PushResult.
+type PushResult struct {
+	// Error For invalid: unknown_table, bad_row, unknown_field:<name>,
+	// missing_field:<name>, bad_field:<name>, property_required,
+	// property_mismatch, parent_missing, bad_statement_id or constraint.
+	Error *string `json:"error,omitempty"`
+
+	// Id Row id; absent when the row had none
+	Id *openapi_types.UUID `json:"id,omitempty"`
+
+	// ServerRow A row of the table named next to it: one of the *Row schemas below.
+	// Every column is present; nullable ones are null when empty. Ids are
+	// UUIDs chosen by the app (v7); a statement's id is a v5 UUID of
+	// "<property_id>/<period>" in namespace 7c406aa1-214b-4acb-abfa-2ce37257ba93
+	// (the server checks it).
+	ServerRow *SyncRow `json:"server_row,omitempty"`
+
+	// Status applied: stored, version is set.
+	// stale: the server has a newer or equal row; apply server_row.
+	// duplicate: another row has the same natural key (a reading of the
+	//   same meter and day, a scheme or a rate with the same start) and
+	//   won; the sent row is kept as a deletion, winner_id says which
+	//   row to use, server_row is the deletion.
+	// invalid: the row is malformed or refers to a missing row; error says why. Do not resend it unchanged.
+	// forbidden: the user may not write to this property.
+	Status PushResultStatus `json:"status"`
+
+	// Table As sent
+	Table string `json:"table"`
+
+	// Version Version of the property the row was written at
+	Version  *int64              `json:"version,omitempty"`
+	WinnerId *openapi_types.UUID `json:"winner_id,omitempty"`
+}
+
+// PushResultStatus applied: stored, version is set.
+// stale: the server has a newer or equal row; apply server_row.
+// duplicate: another row has the same natural key (a reading of the
+//
+//	same meter and day, a scheme or a rate with the same start) and
+//	won; the sent row is kept as a deletion, winner_id says which
+//	row to use, server_row is the deletion.
+//
+// invalid: the row is malformed or refers to a missing row; error says why. Do not resend it unchanged.
+// forbidden: the user may not write to this property.
+type PushResultStatus string
+
+// ReadingRow defines model for ReadingRow.
+type ReadingRow struct {
+	CreatedAt time.Time           `json:"created_at"`
+	DeletedAt *time.Time          `json:"deleted_at"`
+	Id        openapi_types.UUID  `json:"id"`
+	MeterId   openapi_types.UUID  `json:"meter_id"`
+	Note      *string             `json:"note"`
+	PhotoId   *openapi_types.UUID `json:"photo_id"`
+	Source    ReadingRowSource    `json:"source"`
+
+	// TakenAt Start of the day
+	TakenAt   time.Time `json:"taken_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// Value Decimal number as text, up to 12 digits before and after the point.
+	Value      Decimal  `json:"value"`
+	ValueNight *Decimal `json:"value_night"`
+}
+
+// ReadingRowSource defines model for ReadingRow.Source.
+type ReadingRowSource string
+
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
 }
+
+// ReminderRow defines model for ReminderRow.
+type ReminderRow struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	DayOfMonth  int                `json:"day_of_month"`
+	DeletedAt   *time.Time         `json:"deleted_at"`
+	Enabled     bool               `json:"enabled"`
+	Id          openapi_types.UUID `json:"id"`
+	PropertyId  openapi_types.UUID `json:"property_id"`
+	TimeMinutes int                `json:"time_minutes"`
+	Type        ReminderRowType    `json:"type"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
+// ReminderRowType defines model for ReminderRow.Type.
+type ReminderRowType string
 
 // Session defines model for Session.
 type Session struct {
@@ -231,6 +731,91 @@ type Session struct {
 
 // SessionPlatform defines model for Session.Platform.
 type SessionPlatform string
+
+// StatementLineRow defines model for StatementLineRow.
+type StatementLineRow struct {
+	AdjustmentMinor int64                `json:"adjustment_minor"`
+	AmountMinor     *int64               `json:"amount_minor"`
+	ChargeId        openapi_types.UUID   `json:"charge_id"`
+	Comment         *string              `json:"comment"`
+	CreatedAt       time.Time            `json:"created_at"`
+	CurrReadingId   *openapi_types.UUID  `json:"curr_reading_id"`
+	CurrValue       *Decimal             `json:"curr_value"`
+	DeletedAt       *time.Time           `json:"deleted_at"`
+	Id              openapi_types.UUID   `json:"id"`
+	Kind            StatementLineRowKind `json:"kind"`
+	MeterId         *openapi_types.UUID  `json:"meter_id"`
+	Position        int                  `json:"position"`
+	PrevReadingId   *openapi_types.UUID  `json:"prev_reading_id"`
+	PrevValue       *Decimal             `json:"prev_value"`
+	Quantity        *Decimal             `json:"quantity"`
+	StatementId     openapi_types.UUID   `json:"statement_id"`
+	Title           string               `json:"title"`
+	Unit            string               `json:"unit"`
+	UnitPrice       *Decimal             `json:"unit_price"`
+
+	// UpdatedAt A closed statement's lines carry their statement's updated_at
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// StatementLineRowKind defines model for StatementLineRow.Kind.
+type StatementLineRowKind string
+
+// StatementRow defines model for StatementRow.
+type StatementRow struct {
+	ClosedAt   *time.Time         `json:"closed_at"`
+	CreatedAt  time.Time          `json:"created_at"`
+	DeletedAt  *time.Time         `json:"deleted_at"`
+	Id         openapi_types.UUID `json:"id"`
+	Period     string             `json:"period"`
+	PropertyId openapi_types.UUID `json:"property_id"`
+	Status     StatementRowStatus `json:"status"`
+
+	// TotalMinor Kopiykas
+	TotalMinor *int64    `json:"total_minor"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// StatementRowStatus defines model for StatementRow.Status.
+type StatementRowStatus string
+
+// SubmissionRow defines model for SubmissionRow.
+type SubmissionRow struct {
+	Channel      *string             `json:"channel"`
+	Confirmation *string             `json:"confirmation"`
+	CreatedAt    time.Time           `json:"created_at"`
+	DeletedAt    *time.Time          `json:"deleted_at"`
+	Id           openapi_types.UUID  `json:"id"`
+	MeterId      openapi_types.UUID  `json:"meter_id"`
+	PhotoId      *openapi_types.UUID `json:"photo_id"`
+	ReadingId    openapi_types.UUID  `json:"reading_id"`
+	SubmittedAt  time.Time           `json:"submitted_at"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+}
+
+// SyncRow A row of the table named next to it: one of the *Row schemas below.
+// Every column is present; nullable ones are null when empty. Ids are
+// UUIDs chosen by the app (v7); a statement's id is a v5 UUID of
+// "<property_id>/<period>" in namespace 7c406aa1-214b-4acb-abfa-2ce37257ba93
+// (the server checks it).
+type SyncRow = json.RawMessage
+
+// SyncTable Tables in the order parents come first. The tables of a property, the
+// photos of a reading and so on.
+type SyncTable string
+
+// TariffRateRow defines model for TariffRateRow.
+type TariffRateRow struct {
+	ChargeId  openapi_types.UUID `json:"charge_id"`
+	CreatedAt time.Time          `json:"created_at"`
+	DeletedAt *time.Time         `json:"deleted_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Price Decimal number as text, up to 12 digits before and after the point.
+	Price     Decimal   `json:"price"`
+	UpdatedAt time.Time `json:"updated_at"`
+	ValidFrom time.Time `json:"valid_from"`
+}
 
 // UpdateMeRequest defines model for UpdateMeRequest.
 type UpdateMeRequest struct {
@@ -252,6 +837,12 @@ type UserSignInMethods string
 // AcceptLanguage defines model for AcceptLanguage.
 type AcceptLanguage = string
 
+// AppVersion defines model for AppVersion.
+type AppVersion = string
+
+// SchemaVersion defines model for SchemaVersion.
+type SchemaVersion = int
+
 // GetHealth200JSONResponseBodyStatus defines model for GetHealth200JSONResponseBody.Status.
 type GetHealth200JSONResponseBodyStatus string
 
@@ -262,6 +853,26 @@ type GetReady200JSONResponseBodyStatus string
 type StartEmailSignInParams struct {
 	// AcceptLanguage Language of the email (en, uk, ru); defaults to en.
 	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
+}
+
+// PullChangesParams defines parameters for PullChanges.
+type PullChangesParams struct {
+	// Cursor Opaque value from the previous answer; absent on the first call.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// XSchemaVersion Number of the app's local database schema (Drift). The server answers
+	// 426 upgrade_required to a version it no longer supports.
+	XSchemaVersion SchemaVersion `json:"X-Schema-Version"`
+	XAppVersion    *AppVersion   `json:"X-App-Version,omitempty"`
+}
+
+// PushChangesParams defines parameters for PushChanges.
+type PushChangesParams struct {
+	// XSchemaVersion Number of the app's local database schema (Drift). The server answers
+	// 426 upgrade_required to a version it no longer supports.
+	XSchemaVersion SchemaVersion `json:"X-Schema-Version"`
+	XAppVersion    *AppVersion   `json:"X-App-Version,omitempty"`
 }
 
 // StartEmailSignInJSONRequestBody defines body for StartEmailSignIn for application/json ContentType.
@@ -278,6 +889,9 @@ type RefreshTokensJSONRequestBody = RefreshRequest
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMeRequest
+
+// PushChangesJSONRequestBody defines body for PushChanges for application/json ContentType.
+type PushChangesJSONRequestBody = PushRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -314,6 +928,12 @@ type ServerInterface interface {
 	// RevokeSession Sign a device out
 	// (DELETE /v1/me/sessions/{sessionId})
 	RevokeSession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
+	// PullChanges Get rows changed by anyone since the cursor
+	// (GET /v1/sync/pull)
+	PullChanges(w http.ResponseWriter, r *http.Request, params PullChangesParams)
+	// PushChanges Send changed rows
+	// (POST /v1/sync/push)
+	PushChanges(w http.ResponseWriter, r *http.Request, params PushChangesParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -382,6 +1002,18 @@ func (_ Unimplemented) ListSessions(w http.ResponseWriter, r *http.Request) {
 // RevokeSession Sign a device out
 // (DELETE /v1/me/sessions/{sessionId})
 func (_ Unimplemented) RevokeSession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PullChanges Get rows changed by anyone since the cursor
+// (GET /v1/sync/pull)
+func (_ Unimplemented) PullChanges(w http.ResponseWriter, r *http.Request, params PullChangesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PushChanges Send changed rows
+// (POST /v1/sync/push)
+func (_ Unimplemented) PushChanges(w http.ResponseWriter, r *http.Request, params PushChangesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -587,6 +1219,160 @@ func (siw *ServerInterfaceWrapper) RevokeSession(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// PullChanges operation middleware
+func (siw *ServerInterfaceWrapper) PullChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PullChangesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Schema-Version" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Schema-Version")]; found {
+		var XSchemaVersion SchemaVersion
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Schema-Version", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Schema-Version", valueList[0], &XSchemaVersion, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Schema-Version", Err: err})
+			return
+		}
+
+		params.XSchemaVersion = XSchemaVersion
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Schema-Version is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Schema-Version", Err: err})
+		return
+	}
+
+	// ------------- Optional header parameter "X-App-Version" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-App-Version")]; found {
+		var XAppVersion AppVersion
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-App-Version", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-App-Version", valueList[0], &XAppVersion, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-App-Version", Err: err})
+			return
+		}
+
+		params.XAppVersion = &XAppVersion
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PullChanges(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PushChanges operation middleware
+func (siw *ServerInterfaceWrapper) PushChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PushChangesParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Schema-Version" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Schema-Version")]; found {
+		var XSchemaVersion SchemaVersion
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Schema-Version", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Schema-Version", valueList[0], &XSchemaVersion, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Schema-Version", Err: err})
+			return
+		}
+
+		params.XSchemaVersion = XSchemaVersion
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Schema-Version is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Schema-Version", Err: err})
+		return
+	}
+
+	// ------------- Optional header parameter "X-App-Version" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-App-Version")]; found {
+		var XAppVersion AppVersion
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-App-Version", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-App-Version", valueList[0], &XAppVersion, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-App-Version", Err: err})
+			return
+		}
+
+		params.XAppVersion = &XAppVersion
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PushChanges(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -733,6 +1519,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/me/sessions/{sessionId}", wrapper.RevokeSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/sync/push", wrapper.PushChanges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/sync/pull", wrapper.PullChanges)
 	})
 
 	return r
@@ -1239,6 +2031,153 @@ func (response RevokeSession404ApplicationProblemPlusJSONResponse) VisitRevokeSe
 	return err
 }
 
+type PullChangesRequestObject struct {
+	Params PullChangesParams
+}
+
+type PullChangesResponseObject interface {
+	VisitPullChangesResponse(w http.ResponseWriter) error
+}
+
+type PullChanges200JSONResponse PullResponse
+
+func (response PullChanges200JSONResponse) VisitPullChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullChanges400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PullChanges400ApplicationProblemPlusJSONResponse) VisitPullChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullChanges401ApplicationProblemPlusJSONResponse Problem
+
+func (response PullChanges401ApplicationProblemPlusJSONResponse) VisitPullChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullChanges426ApplicationProblemPlusJSONResponse Problem
+
+func (response PullChanges426ApplicationProblemPlusJSONResponse) VisitPullChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushChangesRequestObject struct {
+	Params PushChangesParams
+	Body   *PushChangesJSONRequestBody
+}
+
+type PushChangesResponseObject interface {
+	VisitPushChangesResponse(w http.ResponseWriter) error
+}
+
+type PushChanges200JSONResponse PushResponse
+
+func (response PushChanges200JSONResponse) VisitPushChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushChanges400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PushChanges400ApplicationProblemPlusJSONResponse) VisitPushChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushChanges401ApplicationProblemPlusJSONResponse Problem
+
+func (response PushChanges401ApplicationProblemPlusJSONResponse) VisitPushChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushChanges413ApplicationProblemPlusJSONResponse Problem
+
+func (response PushChanges413ApplicationProblemPlusJSONResponse) VisitPushChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushChanges426ApplicationProblemPlusJSONResponse Problem
+
+func (response PushChanges426ApplicationProblemPlusJSONResponse) VisitPushChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Liveness, no dependencies checked
@@ -1274,6 +2213,12 @@ type StrictServerInterface interface {
 	// RevokeSession Sign a device out
 	// (DELETE /v1/me/sessions/{sessionId})
 	RevokeSession(ctx context.Context, request RevokeSessionRequestObject) (RevokeSessionResponseObject, error)
+	// PullChanges Get rows changed by anyone since the cursor
+	// (GET /v1/sync/pull)
+	PullChanges(ctx context.Context, request PullChangesRequestObject) (PullChangesResponseObject, error)
+	// PushChanges Send changed rows
+	// (POST /v1/sync/push)
+	PushChanges(ctx context.Context, request PushChangesRequestObject) (PushChangesResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1614,6 +2559,65 @@ func (sh *strictHandler) RevokeSession(w http.ResponseWriter, r *http.Request, s
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeSessionResponseObject); ok {
 		if err := validResponse.VisitRevokeSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PullChanges operation middleware
+func (sh *strictHandler) PullChanges(w http.ResponseWriter, r *http.Request, params PullChangesParams) {
+	var request PullChangesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PullChanges(ctx, request.(PullChangesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PullChanges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PullChangesResponseObject); ok {
+		if err := validResponse.VisitPullChangesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushChanges operation middleware
+func (sh *strictHandler) PushChanges(w http.ResponseWriter, r *http.Request, params PushChangesParams) {
+	var request PushChangesRequestObject
+
+	request.Params = params
+
+	var body PushChangesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PushChanges(ctx, request.(PushChangesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushChanges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PushChangesResponseObject); ok {
+		if err := validResponse.VisitPushChangesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

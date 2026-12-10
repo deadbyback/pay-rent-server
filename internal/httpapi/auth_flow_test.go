@@ -18,6 +18,7 @@ import (
 	"github.com/deadbyback/pay-rent-server/internal/auth"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi/gen"
+	syncsvc "github.com/deadbyback/pay-rent-server/internal/sync"
 	"github.com/deadbyback/pay-rent-server/internal/testdb"
 )
 
@@ -92,7 +93,7 @@ func newEnv(t *testing.T) *env {
 		Pool: pool, Tokens: tokens, Google: fakeGoogle{}, Mailer: box,
 		CodeSecret: []byte("test-secret"), Log: log, Now: clk.now,
 	})
-	h := httpapi.NewRouter(httpapi.Deps{Log: log, DB: pool, Auth: svc, Release: "test"})
+	h := httpapi.NewRouter(httpapi.Deps{Log: log, DB: pool, Auth: svc, Sync: syncsvc.NewService(pool, log, clk.now), Release: "test"})
 	return &env{t: t, h: h, clock: clk, outbox: box}
 }
 

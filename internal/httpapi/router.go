@@ -14,6 +14,7 @@ import (
 
 	"github.com/deadbyback/pay-rent-server/internal/auth"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi/gen"
+	syncsvc "github.com/deadbyback/pay-rent-server/internal/sync"
 )
 
 // Pinger reports whether a dependency is reachable; *pgxpool.Pool fits.
@@ -26,14 +27,18 @@ type Deps struct {
 	Log     *slog.Logger
 	DB      Pinger
 	Auth    *auth.Service
+	Sync    *syncsvc.Service
 	Release string
 	// TrustProxyHeaders takes the client IP from X-Forwarded-For. Enable only
 	// behind exactly one proxy that sets it (Caddy in production).
 	TrustProxyHeaders bool
 }
 
-// maxBodyBytes caps request bodies; sync pushes are at most 1 MB.
-const maxBodyBytes = 2 << 20
+// Request body limits.
+const (
+	maxBodyBytes     = 2 << 20 // ordinary requests
+	maxSyncBodyBytes = 1 << 20 // /v1/sync/push (BACKEND.md §7.4)
+)
 
 // NewRouter builds the API handler.
 func NewRouter(d Deps) http.Handler {
@@ -51,7 +56,11 @@ func NewRouter(d Deps) http.Handler {
 	r.Use(middleware.Timeout(30 * time.Second))
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			req.Body = http.MaxBytesReader(w, req.Body, maxBodyBytes)
+			limit := int64(maxBodyBytes)
+			if req.URL.Path == "/v1/sync/push" {
+				limit = maxSyncBodyBytes
+			}
+			req.Body = http.MaxBytesReader(w, req.Body, limit)
 			next.ServeHTTP(w, req)
 		})
 	})
@@ -65,7 +74,7 @@ func NewRouter(d Deps) http.Handler {
 	})
 
 	strict := gen.NewStrictHandlerWithOptions(
-		&server{db: d.DB, auth: d.Auth, release: d.Release},
+		&server{db: d.DB, auth: d.Auth, sync: d.Sync, release: d.Release},
 		[]gen.StrictMiddlewareFunc{requireAuth(d.Auth)},
 		gen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  requestErrorHandler,

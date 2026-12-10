@@ -26,6 +26,7 @@ import (
 	"github.com/deadbyback/pay-rent-server/internal/db"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi"
 	"github.com/deadbyback/pay-rent-server/internal/observability"
+	syncsvc "github.com/deadbyback/pay-rent-server/internal/sync"
 )
 
 // version is set at build time: -ldflags "-X main.version=..."
@@ -106,6 +107,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			Log:               log,
 			DB:                pool,
 			Auth:              authSvc,
+			Sync:              syncsvc.NewService(pool, log, time.Now),
 			Release:           cfg.Release,
 			TrustProxyHeaders: cfg.TrustProxyHeaders,
 		}),
