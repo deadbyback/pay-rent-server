@@ -495,7 +495,7 @@ components:
         has_more: {type: boolean}
     PropertyRow:
       type: object
-      required: [id, name, address, region_code, city, area_m2, residents, currency, created_at, updated_at, deleted_at]
+      required: [id, name, address, region_code, city, area_m2, residents, currency, role, created_at, updated_at, deleted_at]
       properties:
         id: {type: string, format: uuid}
         name: {type: string, minLength: 1, maxLength: 100}
@@ -505,6 +505,12 @@ components:
         area_m2: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
         residents: {type: integer, minimum: 0}
         currency: {type: string, minLength: 3, maxLength: 3}
+        role:
+          type: string
+          enum: [own, tenant, landlord]
+          description: |
+            How the account's owner relates to the property. Until members
+            exist (stage 4) it is shared by all of the owner's devices.
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         deleted_at: {type: [string, "null"], format: date-time}

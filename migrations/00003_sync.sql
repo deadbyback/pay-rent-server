@@ -24,6 +24,10 @@ CREATE TABLE properties (
   area_m2         numeric,
   residents       int NOT NULL DEFAULT 1 CHECK (residents >= 0),
   currency        char(3) NOT NULL DEFAULT 'UAH',
+  -- How the owner relates to the property (own, tenant, landlord). BACKEND.md
+  -- §6.3 keeps it out of the server; until members exist (stage 4) it is the
+  -- only way a second phone of the same account learns it.
+  role            text NOT NULL DEFAULT 'own' CHECK (role IN ('own', 'tenant', 'landlord')),
   created_at      timestamptz NOT NULL,
   updated_at      timestamptz NOT NULL,
   deleted_at      timestamptz,

@@ -74,7 +74,7 @@ func merge(m rowMap, more rowMap) rowMap {
 
 func propertyRow(id uuid.UUID, name string, at time.Duration) rowMap {
 	return merge(base(id, at), rowMap{
-		"name": name, "address": nil, "region_code": nil, "city": nil, "area_m2": "54.30", "residents": 2, "currency": "UAH",
+		"name": name, "address": nil, "region_code": nil, "city": nil, "area_m2": "54.30", "residents": 2, "currency": "UAH", "role": "own",
 	})
 }
 

@@ -85,6 +85,7 @@ var tables = []*table{
 			{name: "name", kind: kText, max: 100},
 			txtNull("address"), txtNull("region_code"), txtNull("city"),
 			numNull("area_m2"), integer("residents"), txt("currency"),
+			enum("role", "own", "tenant", "landlord"),
 		},
 	},
 	{

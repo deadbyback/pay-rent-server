@@ -167,6 +167,27 @@ func (e MeterSchemeRowScheme) Valid() bool {
 	}
 }
 
+// Defines values for PropertyRowRole.
+const (
+	Landlord PropertyRowRole = "landlord"
+	Own      PropertyRowRole = "own"
+	Tenant   PropertyRowRole = "tenant"
+)
+
+// Valid indicates whether the value is a known member of the PropertyRowRole enum.
+func (e PropertyRowRole) Valid() bool {
+	switch e {
+	case Landlord:
+		return true
+	case Own:
+		return true
+	case Tenant:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PushResultStatus.
 const (
 	Applied   PushResultStatus = "applied"
@@ -567,8 +588,16 @@ type PropertyRow struct {
 	Name       string             `json:"name"`
 	RegionCode *string            `json:"region_code"`
 	Residents  int                `json:"residents"`
-	UpdatedAt  time.Time          `json:"updated_at"`
+
+	// Role How the account's owner relates to the property. Until members
+	// exist (stage 4) it is shared by all of the owner's devices.
+	Role      PropertyRowRole `json:"role"`
+	UpdatedAt time.Time       `json:"updated_at"`
 }
+
+// PropertyRowRole How the account's owner relates to the property. Until members
+// exist (stage 4) it is shared by all of the owner's devices.
+type PropertyRowRole string
 
 // PullChange defines model for PullChange.
 type PullChange struct {

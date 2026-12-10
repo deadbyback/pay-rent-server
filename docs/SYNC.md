@@ -4,7 +4,7 @@
 
 ## Что хранится
 
-Миграция `00003_sync.sql`: двенадцать таблиц приложения (`properties`, `photos`, `meters`, `meter_schemes`, `readings`, `charges`, `tariff_rates`, `statements`, `statement_lines`, `payments`, `reminders`, `submissions`), `property_members` и `property_clocks`. Колонки те же, что в Drift (БД v10), плюс `property_id`, `version`, `updated_by`, `updated_session`. Дробные числа — `numeric` без ограничения знаков: закрытая смета должна вернуться ровно такой, какой ушла; в ответе числа без хвостовых нулей (`6357.000` → `6357`), времена в UTC с миллисекундами.
+Миграция `00003_sync.sql`: двенадцать таблиц приложения (`properties`, `photos`, `meters`, `meter_schemes`, `readings`, `charges`, `tariff_rates`, `statements`, `statement_lines`, `payments`, `reminders`, `submissions`), `property_members` и `property_clocks`. Колонки те же, что в Drift (БД v10), плюс `property_id`, `version`, `updated_by`, `updated_session`. Отличие: `properties.role` (`own`, `tenant`, `landlord`) синхронизируется — BACKEND.md §6.3 держит её вне сервера, но пока нет участников (этап 4), иначе второй телефон не узнает, как владелец связан с жильём. На этапе 4 роль переедет в `property_members`. Дробные числа — `numeric` без ограничения знаков: закрытая смета должна вернуться ровно такой, какой ушла; в ответе числа без хвостовых нулей (`6357.000` → `6357`), времена в UTC с миллисекундами.
 
 Список таблиц и колонок — один: `internal/sync/tables.go`. SQL строится из него; тест сверяет его со схемами строк в `openapi.yaml` (имена и обнуляемость).
 

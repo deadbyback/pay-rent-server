@@ -18,7 +18,7 @@ func propertyChange(t *testing.T, id uuid.UUID, name string) map[string]any {
 	now := "2026-12-01T10:00:00.000Z"
 	return map[string]any{"table": "properties", "row": map[string]any{
 		"id": id.String(), "name": name, "address": nil, "region_code": nil, "city": nil, "area_m2": nil,
-		"residents": 1, "currency": "UAH", "created_at": now, "updated_at": now, "deleted_at": nil,
+		"residents": 1, "currency": "UAH", "role": "own", "created_at": now, "updated_at": now, "deleted_at": nil,
 	}}
 }
 

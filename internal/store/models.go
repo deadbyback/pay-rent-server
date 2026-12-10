@@ -124,6 +124,7 @@ type Property struct {
 	AreaM2         pgtype.Numeric
 	Residents      int32
 	Currency       string
+	Role           string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	DeletedAt      *time.Time
