@@ -88,20 +88,20 @@ type codeEmailText struct{ subject, intro, expiry, ignore string }
 
 var codeEmailTexts = map[string]codeEmailText{
 	"en": {
-		subject: "Your PayRent sign-in code: %s",
-		intro:   "Enter this code in the PayRent app to sign in:",
+		subject: "Your Apparens sign-in code: %s",
+		intro:   "Enter this code in the Apparens app to sign in:",
 		expiry:  "The code is valid for 10 minutes.",
 		ignore:  "If you did not ask for it, ignore this email: nobody can sign in without the code.",
 	},
 	"uk": {
-		subject: "Код для входу в PayRent: %s",
-		intro:   "Введіть цей код у застосунку PayRent, щоб увійти:",
+		subject: "Код для входу в Apparens: %s",
+		intro:   "Введіть цей код у застосунку Apparens, щоб увійти:",
 		expiry:  "Код дійсний 10 хвилин.",
 		ignore:  "Якщо ви його не запитували, просто проігноруйте лист: без коду ніхто не увійде.",
 	},
 	"ru": {
-		subject: "Код для входа в PayRent: %s",
-		intro:   "Введите этот код в приложении PayRent, чтобы войти:",
+		subject: "Код для входа в Apparens: %s",
+		intro:   "Введите этот код в приложении Apparens, чтобы войти:",
 		expiry:  "Код действует 10 минут.",
 		ignore:  "Если вы его не запрашивали, просто проигнорируйте письмо: без кода никто не войдёт.",
 	},

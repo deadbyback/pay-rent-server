@@ -53,7 +53,7 @@ SPF и MX Brevo для проверки домена сейчас не треб�
 ### 2.3. Отправитель
 
 1. **Settings** → **Senders, Domains, IPs** → **Senders** → **Add a sender**.
-2. Имя — `PayRent`, адрес — на твоём домене, например `no-reply@<домен>`. Ящик для него заводить не обязательно: домен уже подтверждён, но если Brevo попросит подтвердить адрес письмом — нужен хотя бы переадресующий ящик (у многих регистраторов email forwarding бесплатный).
+2. Имя — `Apparens`, адрес — на твоём домене, например `no-reply@<домен>`. Ящик для него заводить не обязательно: домен уже подтверждён, но если Brevo попросит подтвердить адрес письмом — нужен хотя бы переадресующий ящик (у многих регистраторов email forwarding бесплатный).
 
 ### 2.4. API-ключ
 
@@ -67,7 +67,7 @@ SPF и MX Brevo для проверки домена сейчас не треб�
 PAYRENT_MAILER=brevo
 PAYRENT_BREVO_API_KEY=xkeysib-...
 PAYRENT_MAIL_FROM=no-reply@<домен>
-PAYRENT_MAIL_FROM_NAME=PayRent   # можно не задавать, это значение по умолчанию
+PAYRENT_MAIL_FROM_NAME=Apparens   # можно не задавать, это значение по умолчанию
 ```
 
 Проверка: локально с этими переменными (и `PAYRENT_ENV=local`) запусти API и вызови `POST /v1/auth/email/start` со своим адресом — письмо должно прийти во «Входящие», не в спам. В Gmail «Показать оригинал» должен показать `DKIM: PASS` и `DMARC: PASS`.
@@ -78,13 +78,13 @@ PAYRENT_MAIL_FROM_NAME=PayRent   # можно не задавать, это зн
 
 ### 3.1. Проект
 
-1. Открой [console.cloud.google.com](https://console.cloud.google.com/). Если проект для Play Developer API (загрузка из CI, docs/PLAY.md в репозитории приложения) уже создан — используй его. Если нет — **Select a project** → **New project**, имя `PayRent`.
+1. Открой [console.cloud.google.com](https://console.cloud.google.com/). Если проект для Play Developer API (загрузка из CI, docs/PLAY.md в репозитории приложения) уже создан — используй его. Если нет — **Select a project** → **New project**, имя `Apparens`.
 2. Все дальнейшие шаги — в разделе **Google Auth Platform** (в старом интерфейсе назывался «OAuth consent screen»): [console.cloud.google.com/auth](https://console.cloud.google.com/auth/overview).
 
 ### 3.2. Экран согласия (Branding и Audience)
 
 1. **Get started** (если раздел открыт впервые):
-   - App name: `PayRent`
+   - App name: `Apparens`
    - User support email: твой адрес
    - Audience: **External**
    - Contact information: твой адрес
@@ -94,7 +94,7 @@ PAYRENT_MAIL_FROM_NAME=PayRent   # можно не задавать, это зн
 
 ### 3.3. Web client — его ID идёт на сервер
 
-1. **Clients** → **Create client** → Application type: **Web application**, имя `PayRent server`.
+1. **Clients** → **Create client** → Application type: **Web application**, имя `Apparens server`.
 2. Authorized JavaScript origins и redirect URIs оставь пустыми — веб-входа нет.
 3. Скопируй **Client ID** вида `1234567890-abc...apps.googleusercontent.com`. **Client secret не нужен** ни серверу, ни приложению, его можно не сохранять.
 
@@ -127,9 +127,9 @@ PAYRENT_MAIL_FROM_NAME=PayRent   # можно не задавать, это зн
 
 | Имя | Package name | SHA-1 |
 |---|---|---|
-| `PayRent Android (upload)` | `app.payrent` | upload-ключ |
-| `PayRent Android (debug)` | `app.payrent` | debug-ключ |
-| `PayRent Android (Play)` | `app.payrent` | ключ Play App Signing, когда появится |
+| `Apparens Android (upload)` | `app.payrent` | upload-ключ |
+| `Apparens Android (debug)` | `app.payrent` | debug-ключ |
+| `Apparens Android (Play)` | `app.payrent` | ключ Play App Signing, когда появится |
 
 ID этих клиентов никуда копировать не нужно.
 
