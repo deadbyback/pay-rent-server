@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AuthIdentity struct {
@@ -18,12 +19,164 @@ type AuthIdentity struct {
 	CreatedAt time.Time
 }
 
+type Charge struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	Kind           string
+	MeterID        *uuid.UUID
+	Zone           string
+	Title          string
+	AnnualCapacity pgtype.Numeric
+	ActiveMonths   int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
 type EmailCode struct {
 	Email     string
 	CodeHash  []byte
 	ExpiresAt time.Time
 	Attempts  int16
 	CreatedAt time.Time
+}
+
+type Meter struct {
+	ID                uuid.UUID
+	PropertyID        uuid.UUID
+	Version           int64
+	Type              string
+	Unit              string
+	Serial            *string
+	Digits            int32
+	FractionDigits    int32
+	InstalledAt       time.Time
+	InitialValue      pgtype.Numeric
+	InitialValueNight pgtype.Numeric
+	InitialPhotoID    *uuid.UUID
+	ReplacedByID      *uuid.UUID
+	SupplierID        *string
+	SupplierName      *string
+	SupplierAccount   *string
+	SupplierLink      *string
+	SubmitFromDay     *int32
+	SubmitToDay       *int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	DeletedAt         *time.Time
+	UpdatedBy         *uuid.UUID
+	UpdatedSession    *uuid.UUID
+}
+
+type MeterScheme struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	MeterID        uuid.UUID
+	Scheme         string
+	ValidFrom      time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
+type Payment struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	StatementID    uuid.UUID
+	PaidAt         time.Time
+	AmountMinor    int64
+	Note           *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
+type Photo struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	Sha256         string
+	TakenAt        time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
+type Property struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	Name           string
+	Address        *string
+	RegionCode     *string
+	City           *string
+	AreaM2         pgtype.Numeric
+	Residents      int32
+	Currency       string
+	Role           string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
+type PropertyClock struct {
+	PropertyID uuid.UUID
+	Version    int64
+}
+
+type PropertyMember struct {
+	PropertyID uuid.UUID
+	UserID     uuid.UUID
+	Role       string
+	InvitedBy  *uuid.UUID
+	CreatedAt  time.Time
+	RemovedAt  *time.Time
+}
+
+type Reading struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	MeterID        uuid.UUID
+	TakenAt        time.Time
+	Value          pgtype.Numeric
+	ValueNight     pgtype.Numeric
+	Source         string
+	PhotoID        *uuid.UUID
+	Note           *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
+type Reminder struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	Type           string
+	DayOfMonth     int32
+	TimeMinutes    int32
+	Enabled        bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
 }
 
 type Session struct {
@@ -40,6 +193,79 @@ type Session struct {
 	ExpiresAt       time.Time
 	RevokedAt       *time.Time
 	RotatedAt       *time.Time
+}
+
+type Statement struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	Period         string
+	Status         string
+	TotalMinor     *int64
+	ClosedAt       *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
+type StatementLine struct {
+	ID              uuid.UUID
+	PropertyID      uuid.UUID
+	Version         int64
+	StatementID     uuid.UUID
+	ChargeID        uuid.UUID
+	Position        int32
+	Title           string
+	Kind            string
+	Unit            string
+	MeterID         *uuid.UUID
+	Quantity        pgtype.Numeric
+	UnitPrice       pgtype.Numeric
+	AmountMinor     *int64
+	PrevValue       pgtype.Numeric
+	CurrValue       pgtype.Numeric
+	PrevReadingID   *uuid.UUID
+	CurrReadingID   *uuid.UUID
+	AdjustmentMinor int64
+	Comment         *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+	UpdatedBy       *uuid.UUID
+	UpdatedSession  *uuid.UUID
+}
+
+type Submission struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	MeterID        uuid.UUID
+	ReadingID      uuid.UUID
+	SubmittedAt    time.Time
+	Channel        *string
+	Confirmation   *string
+	PhotoID        *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
+}
+
+type TariffRate struct {
+	ID             uuid.UUID
+	PropertyID     uuid.UUID
+	Version        int64
+	ChargeID       uuid.UUID
+	Price          pgtype.Numeric
+	ValidFrom      time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
+	UpdatedBy      *uuid.UUID
+	UpdatedSession *uuid.UUID
 }
 
 type User struct {

@@ -10,12 +10,14 @@ import (
 
 	"github.com/deadbyback/pay-rent-server/internal/auth"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi/gen"
+	syncsvc "github.com/deadbyback/pay-rent-server/internal/sync"
 )
 
 // server implements the generated strict interface.
 type server struct {
 	db      Pinger
 	auth    *auth.Service
+	sync    *syncsvc.Service
 	release string
 }
 
@@ -140,6 +142,81 @@ func (s *server) RevokeSession(ctx context.Context, req gen.RevokeSessionRequest
 		return nil, err
 	}
 	return gen.RevokeSession204Response{}, nil
+}
+
+func (s *server) PushChanges(ctx context.Context, req gen.PushChangesRequestObject) (gen.PushChangesResponseObject, error) {
+	if err := checkSchemaVersion(req.Params.XSchemaVersion); err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, auth.ErrInvalidRequest
+	}
+	changes := make([]syncsvc.Change, len(req.Body.Changes))
+	for i, c := range req.Body.Changes {
+		changes[i] = syncsvc.Change{Table: string(c.Table), PropertyID: c.PropertyId, Row: c.Row}
+	}
+	p := principal(ctx)
+	results, err := s.sync.Push(ctx, syncsvc.Actor{UserID: p.UserID, SessionID: p.SessionID}, changes)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]gen.PushResult, len(results))
+	for i, r := range results {
+		out[i] = gen.PushResult{
+			Id:       r.ID,
+			Table:    r.Table,
+			Status:   gen.PushResultStatus(r.Status),
+			WinnerId: r.WinnerID,
+		}
+		if r.Version != 0 {
+			v := r.Version
+			out[i].Version = &v
+		}
+		if r.Error != "" {
+			e := r.Error
+			out[i].Error = &e
+		}
+		if r.ServerRow != nil {
+			row := r.ServerRow
+			out[i].ServerRow = &row
+		}
+	}
+	return gen.PushChanges200JSONResponse{Results: out}, nil
+}
+
+func (s *server) PullChanges(ctx context.Context, req gen.PullChangesRequestObject) (gen.PullChangesResponseObject, error) {
+	if err := checkSchemaVersion(req.Params.XSchemaVersion); err != nil {
+		return nil, err
+	}
+	var cursor string
+	if req.Params.Cursor != nil {
+		cursor = *req.Params.Cursor
+	}
+	var limit int
+	if req.Params.Limit != nil {
+		limit = *req.Params.Limit
+		if limit < 1 || limit > syncsvc.MaxPullLimit {
+			return nil, auth.ErrInvalidRequest
+		}
+	}
+	page, err := s.sync.Pull(ctx, principal(ctx).UserID, cursor, limit)
+	if err != nil {
+		return nil, err
+	}
+	changes := make([]gen.PullChange, len(page.Changes))
+	for i, c := range page.Changes {
+		changes[i] = gen.PullChange{Table: gen.SyncTable(c.Table), PropertyId: c.PropertyID, Version: c.Version, Row: c.Row}
+	}
+	return gen.PullChanges200JSONResponse{Changes: changes, Revoked: page.Revoked, Cursor: page.Cursor, HasMore: page.HasMore}, nil
+}
+
+// checkSchemaVersion refuses an app whose database schema is older than the
+// server still reads (BACKEND.md §7.7).
+func checkSchemaVersion(v int) error {
+	if v < syncsvc.MinSchemaVersion {
+		return errUpgradeRequired
+	}
+	return nil
 }
 
 // publicOperations need no access token; everything else does.

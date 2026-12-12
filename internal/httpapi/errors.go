@@ -10,9 +10,13 @@ import (
 
 	"github.com/deadbyback/pay-rent-server/internal/auth"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi/gen"
+	syncsvc "github.com/deadbyback/pay-rent-server/internal/sync"
 )
 
-var errDatabaseUnavailable = errors.New("database unavailable")
+var (
+	errDatabaseUnavailable = errors.New("database unavailable")
+	errUpgradeRequired     = errors.New("app too old for sync")
+)
 
 type problemSpec struct {
 	status int
@@ -35,6 +39,9 @@ var problems = []struct {
 	{auth.ErrNotFound, problemSpec{http.StatusNotFound, "not_found"}},
 	{auth.ErrGoogleNotAvailable, problemSpec{http.StatusServiceUnavailable, "google_unavailable"}},
 	{errDatabaseUnavailable, problemSpec{http.StatusServiceUnavailable, "database_unavailable"}},
+	{errUpgradeRequired, problemSpec{http.StatusUpgradeRequired, "upgrade_required"}},
+	{syncsvc.ErrTooManyChanges, problemSpec{http.StatusRequestEntityTooLarge, "payload_too_large"}},
+	{syncsvc.ErrInvalidCursor, problemSpec{http.StatusBadRequest, "invalid_cursor"}},
 }
 
 func writeProblem(w http.ResponseWriter, status int, code string) {
@@ -71,7 +78,13 @@ func responseErrorHandler(log *slog.Logger) func(http.ResponseWriter, *http.Requ
 	}
 }
 
-// requestErrorHandler answers malformed requests (bad JSON, bad parameters).
-func requestErrorHandler(w http.ResponseWriter, _ *http.Request, _ error) {
+// requestErrorHandler answers malformed requests (bad JSON, bad parameters,
+// a body over the limit).
+func requestErrorHandler(w http.ResponseWriter, _ *http.Request, err error) {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeProblem(w, http.StatusRequestEntityTooLarge, "payload_too_large")
+		return
+	}
 	writeProblem(w, http.StatusBadRequest, "invalid_request")
 }

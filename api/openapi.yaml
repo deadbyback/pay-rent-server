@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PayRent API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Contract between the PayRent app and server. The app sends
     Accept-Language (en, uk, ru) with every request: it picks the language
@@ -209,6 +209,75 @@ paths:
         "204": {description: Session revoked}
         "401": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
+  /v1/sync/push:
+    post:
+      summary: Send changed rows
+      description: |
+        Rows are whole table rows (BACKEND.md §7.1); a deletion is the row with
+        deleted_at set. Up to 500 rows and 1 MiB per request. The server sorts
+        rows parents first (properties, photos, meters, ...), so the order in the
+        request does not matter inside one request, but a row whose parent
+        arrives in a later request is rejected (parent_missing).
+
+        Per property the whole group is one transaction with one new version.
+        Conflicts are settled by last write wins on updated_at, which the
+        server caps at now + 5 minutes. The answer holds one result per row, in
+        request order. Sending the same rows again is safe.
+      operationId: pushChanges
+      tags: [sync]
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: "#/components/parameters/SchemaVersion"
+        - $ref: "#/components/parameters/AppVersion"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PushRequest"}
+      responses:
+        "200":
+          description: One result per row
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PushResponse"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "426": {$ref: "#/components/responses/Problem"}
+  /v1/sync/pull:
+    get:
+      summary: Get rows changed by anyone since the cursor
+      description: |
+        Rows of every property the user can see, per property in version
+        order, parents first inside one version. A property missing from the
+        cursor comes from the start. A property the user lost access to (or
+        that no longer exists) is listed in revoked: the app removes it with
+        everything in it. Call again with the returned cursor while has_more
+        is true. A page can be longer than limit: it never splits one version.
+      operationId: pullChanges
+      tags: [sync]
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: "#/components/parameters/SchemaVersion"
+        - $ref: "#/components/parameters/AppVersion"
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque value from the previous answer; absent on the first call.
+          schema: {type: string, maxLength: 8192}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 1000, default: 500}
+      responses:
+        "200":
+          description: A page of changes
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PullResponse"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "426": {$ref: "#/components/responses/Problem"}
 components:
   securitySchemes:
     bearerAuth:
@@ -223,6 +292,19 @@ components:
       required: false
       description: Language of the email (en, uk, ru); defaults to en.
       schema: {type: string}
+    SchemaVersion:
+      name: X-Schema-Version
+      in: header
+      required: true
+      description: |
+        Number of the app's local database schema (Drift). The server answers
+        426 upgrade_required to a version it no longer supports.
+      schema: {type: integer, minimum: 1}
+    AppVersion:
+      name: X-App-Version
+      in: header
+      required: false
+      schema: {type: string, maxLength: 50}
   responses:
     Problem:
       description: Error (RFC 9457)
@@ -304,6 +386,297 @@ components:
         created_at: {type: string, format: date-time}
         last_seen_at: {type: string, format: date-time}
         current: {type: boolean, description: The session making this request}
+    SyncTable:
+      type: string
+      description: |
+        Tables in the order parents come first. The tables of a property, the
+        photos of a reading and so on.
+      enum: [properties, photos, meters, meter_schemes, readings, charges, tariff_rates, statements, statement_lines, payments, reminders, submissions]
+    Decimal:
+      type: string
+      description: Decimal number as text, up to 12 digits before and after the point.
+      pattern: "^-?[0-9]{1,12}(\\.[0-9]{1,12})?$"
+    SyncRow:
+      description: |
+        A row of the table named next to it: one of the *Row schemas below.
+        Every column is present; nullable ones are null when empty. Ids are
+        UUIDs chosen by the app (v7); a statement's id is a v5 UUID of
+        "<property_id>/<period>" in namespace 7c406aa1-214b-4acb-abfa-2ce37257ba93
+        (the server checks it).
+      oneOf:
+        - $ref: "#/components/schemas/PropertyRow"
+        - $ref: "#/components/schemas/PhotoRow"
+        - $ref: "#/components/schemas/MeterRow"
+        - $ref: "#/components/schemas/MeterSchemeRow"
+        - $ref: "#/components/schemas/ReadingRow"
+        - $ref: "#/components/schemas/ChargeRow"
+        - $ref: "#/components/schemas/TariffRateRow"
+        - $ref: "#/components/schemas/StatementRow"
+        - $ref: "#/components/schemas/StatementLineRow"
+        - $ref: "#/components/schemas/PaymentRow"
+        - $ref: "#/components/schemas/ReminderRow"
+        - $ref: "#/components/schemas/SubmissionRow"
+      x-go-type: json.RawMessage
+      x-go-type-import: {path: encoding/json}
+    PushChange:
+      type: object
+      required: [table, row]
+      properties:
+        table: {$ref: "#/components/schemas/SyncTable"}
+        property_id:
+          type: string
+          format: uuid
+          description: |
+            The property the row belongs to. Required for photos, which have no
+            parent that tells it; for other rows the server derives it and a
+            different value is rejected.
+        row: {$ref: "#/components/schemas/SyncRow"}
+    PushRequest:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          maxItems: 500
+          items: {$ref: "#/components/schemas/PushChange"}
+    PushResult:
+      type: object
+      required: [table, status]
+      properties:
+        id: {type: string, format: uuid, description: Row id; absent when the row had none}
+        table: {type: string, description: As sent}
+        status:
+          type: string
+          description: |
+            applied: stored, version is set.
+            stale: the server has a newer or equal row; apply server_row.
+            duplicate: another row has the same natural key (a reading of the
+              same meter and day, a scheme or a rate with the same start) and
+              won; the sent row is kept as a deletion, winner_id says which
+              row to use, server_row is the deletion.
+            invalid: the row is malformed or refers to a missing row; error says why. Do not resend it unchanged.
+            forbidden: the user may not write to this property.
+          enum: [applied, stale, duplicate, invalid, forbidden]
+        version: {type: integer, format: int64, description: Version of the property the row was written at}
+        server_row: {$ref: "#/components/schemas/SyncRow"}
+        winner_id: {type: string, format: uuid}
+        error:
+          type: string
+          description: |
+            For invalid: unknown_table, bad_row, unknown_field:<name>,
+            missing_field:<name>, bad_field:<name>, property_required,
+            property_mismatch, parent_missing, bad_statement_id or constraint.
+    PushResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: {$ref: "#/components/schemas/PushResult"}
+    PullChange:
+      type: object
+      required: [table, property_id, version, row]
+      properties:
+        table: {$ref: "#/components/schemas/SyncTable"}
+        property_id: {type: string, format: uuid}
+        version: {type: integer, format: int64}
+        row: {$ref: "#/components/schemas/SyncRow"}
+    PullResponse:
+      type: object
+      required: [changes, revoked, cursor, has_more]
+      properties:
+        changes:
+          type: array
+          items: {$ref: "#/components/schemas/PullChange"}
+        revoked:
+          type: array
+          items: {type: string, format: uuid}
+        cursor: {type: string, description: Opaque; send it back as is}
+        has_more: {type: boolean}
+    PropertyRow:
+      type: object
+      required: [id, name, address, region_code, city, area_m2, residents, currency, role, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 100}
+        address: {type: [string, "null"]}
+        region_code: {type: [string, "null"]}
+        city: {type: [string, "null"]}
+        area_m2: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        residents: {type: integer, minimum: 0}
+        currency: {type: string, minLength: 3, maxLength: 3}
+        role:
+          type: string
+          enum: [own, tenant, landlord]
+          description: |
+            How the account's owner relates to the property. Until members
+            exist (stage 4) it is shared by all of the owner's devices.
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    PhotoRow:
+      type: object
+      required: [id, sha256, taken_at, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        sha256: {type: string, pattern: "^[0-9a-f]{64}$"}
+        taken_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    MeterRow:
+      type: object
+      required: [id, property_id, type, unit, serial, digits, fraction_digits, installed_at, initial_value, initial_value_night, initial_photo_id, replaced_by_id, supplier_id, supplier_name, supplier_account, supplier_link, submit_from_day, submit_to_day, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        property_id: {type: string, format: uuid}
+        type: {type: string, enum: [cold_water, hot_water, electricity, gas, heat]}
+        unit: {type: string}
+        serial: {type: [string, "null"]}
+        digits: {type: integer, minimum: 1, maximum: 12}
+        fraction_digits: {type: integer, minimum: 0, maximum: 6}
+        installed_at: {type: string, format: date-time}
+        initial_value: {$ref: "#/components/schemas/Decimal"}
+        initial_value_night: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        initial_photo_id: {type: [string, "null"], format: uuid}
+        replaced_by_id: {type: [string, "null"], format: uuid}
+        supplier_id: {type: [string, "null"]}
+        supplier_name: {type: [string, "null"]}
+        supplier_account: {type: [string, "null"]}
+        supplier_link: {type: [string, "null"]}
+        submit_from_day: {type: [integer, "null"]}
+        submit_to_day: {type: [integer, "null"]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    MeterSchemeRow:
+      type: object
+      required: [id, meter_id, scheme, valid_from, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        meter_id: {type: string, format: uuid}
+        scheme: {type: string, enum: [single, day_night]}
+        valid_from: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    ReadingRow:
+      type: object
+      required: [id, meter_id, taken_at, value, value_night, source, photo_id, note, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        meter_id: {type: string, format: uuid}
+        taken_at: {type: string, format: date-time, description: Start of the day, UTC}
+        value: {$ref: "#/components/schemas/Decimal"}
+        value_night: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        source: {type: string, enum: [manual, ocr, ocr_edited]}
+        photo_id: {type: [string, "null"], format: uuid}
+        note: {type: [string, "null"]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    ChargeRow:
+      type: object
+      required: [id, property_id, kind, meter_id, zone, title, annual_capacity, active_months, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        property_id: {type: string, format: uuid}
+        kind: {type: string, enum: [per_unit, per_area, fixed, per_person, per_capacity]}
+        meter_id: {type: [string, "null"], format: uuid}
+        zone: {type: string, enum: [any, day, night]}
+        title: {type: string, minLength: 1, maxLength: 100}
+        annual_capacity: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        active_months: {type: integer, minimum: 0, maximum: 4095}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    TariffRateRow:
+      type: object
+      required: [id, charge_id, price, valid_from, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        charge_id: {type: string, format: uuid}
+        price: {$ref: "#/components/schemas/Decimal"}
+        valid_from: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    StatementRow:
+      type: object
+      required: [id, property_id, period, status, total_minor, closed_at, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        property_id: {type: string, format: uuid}
+        period: {type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"}
+        status: {type: string, enum: [draft, closed]}
+        total_minor: {type: [integer, "null"], format: int64, description: Kopiykas}
+        closed_at: {type: [string, "null"], format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    StatementLineRow:
+      type: object
+      required: [id, statement_id, charge_id, position, title, kind, unit, meter_id, quantity, unit_price, amount_minor, prev_value, curr_value, prev_reading_id, curr_reading_id, adjustment_minor, comment, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        statement_id: {type: string, format: uuid}
+        charge_id: {type: string, format: uuid}
+        position: {type: integer}
+        title: {type: string}
+        kind: {type: string, enum: [per_unit, per_area, fixed, per_person, per_capacity]}
+        unit: {type: string}
+        meter_id: {type: [string, "null"], format: uuid}
+        quantity: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        unit_price: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        amount_minor: {type: [integer, "null"], format: int64}
+        prev_value: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        curr_value: {oneOf: [{$ref: "#/components/schemas/Decimal"}, {type: "null"}]}
+        prev_reading_id: {type: [string, "null"], format: uuid}
+        curr_reading_id: {type: [string, "null"], format: uuid}
+        adjustment_minor: {type: integer, format: int64}
+        comment: {type: [string, "null"]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time, description: A closed statement's lines carry their statement's updated_at}
+        deleted_at: {type: [string, "null"], format: date-time}
+    PaymentRow:
+      type: object
+      required: [id, statement_id, paid_at, amount_minor, note, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        statement_id: {type: string, format: uuid}
+        paid_at: {type: string, format: date-time}
+        amount_minor: {type: integer, format: int64, minimum: 1}
+        note: {type: [string, "null"]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    ReminderRow:
+      type: object
+      required: [id, property_id, type, day_of_month, time_minutes, enabled, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        property_id: {type: string, format: uuid}
+        type: {type: string, enum: [readings, payment]}
+        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        time_minutes: {type: integer, minimum: 0, maximum: 1439}
+        enabled: {type: boolean}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
+    SubmissionRow:
+      type: object
+      required: [id, meter_id, reading_id, submitted_at, channel, confirmation, photo_id, created_at, updated_at, deleted_at]
+      properties:
+        id: {type: string, format: uuid}
+        meter_id: {type: string, format: uuid}
+        reading_id: {type: string, format: uuid}
+        submitted_at: {type: string, format: date-time}
+        channel: {type: [string, "null"]}
+        confirmation: {type: [string, "null"]}
+        photo_id: {type: [string, "null"], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: [string, "null"], format: date-time}
     Problem:
       type: object
       required: [type, title, status, code]
@@ -318,5 +691,5 @@ components:
             invalid_code, invalid_token, invalid_refresh_token, refresh_reused,
             refresh_superseded, unauthorized, rate_limited, not_found,
             method_not_allowed, google_unavailable, database_unavailable,
-            internal
+            payload_too_large, invalid_cursor, upgrade_required, internal
         detail: {type: string}
