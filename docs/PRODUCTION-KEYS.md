@@ -74,7 +74,7 @@ PAYRENT_MAIL_FROM_NAME=Apparens   # можно не задавать, это з�
 
 ## 3. Google — вход через Google
 
-Как это устроено: приложение получает ID-токен через Credential Manager, передавая **Web client ID** как `serverClientId`. Google выдаёт токен с `aud` = Web client ID, сервер проверяет именно его (`PAYRENT_GOOGLE_CLIENT_IDS`). **Android client ID** в коде нигде не используется: он только сообщает Google, что приложение `app.payrent`, подписанное конкретным ключом, имеет право просить токены для этого проекта. Поэтому Android-клиентов нужно по одному на каждый ключ подписи, которым подписываются сборки.
+Как это устроено: приложение получает ID-токен через Credential Manager, передавая **Web client ID** как `serverClientId`. Google выдаёт токен с `aud` = Web client ID, сервер проверяет именно его (`PAYRENT_GOOGLE_CLIENT_IDS`). **Android client ID** в коде нигде не используется: он только сообщает Google, что приложение `app.apparens`, подписанное конкретным ключом, имеет право просить токены для этого проекта. Поэтому Android-клиентов нужно по одному на каждый ключ подписи, которым подписываются сборки.
 
 ### 3.1. Проект
 
@@ -127,9 +127,9 @@ PAYRENT_MAIL_FROM_NAME=Apparens   # можно не задавать, это з�
 
 | Имя | Package name | SHA-1 |
 |---|---|---|
-| `Apparens Android (upload)` | `app.payrent` | upload-ключ |
-| `Apparens Android (debug)` | `app.payrent` | debug-ключ |
-| `Apparens Android (Play)` | `app.payrent` | ключ Play App Signing, когда появится |
+| `Apparens Android (upload)` | `app.apparens` | upload-ключ |
+| `Apparens Android (debug)` | `app.apparens` | debug-ключ |
+| `Apparens Android (Play)` | `app.apparens` | ключ Play App Signing, когда появится |
 
 ID этих клиентов никуда копировать не нужно.
 
