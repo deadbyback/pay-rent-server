@@ -318,7 +318,7 @@ CREATE TABLE reminders (
   property_id     uuid NOT NULL REFERENCES properties ON DELETE CASCADE,
   version         bigint NOT NULL,
   type            text NOT NULL CHECK (type IN ('readings', 'payment')),
-  day_of_month    int NOT NULL CHECK (day_of_month BETWEEN 1 AND 28),
+  day_of_month    int NOT NULL CHECK (day_of_month BETWEEN -2 AND 28 AND day_of_month <> 0), -- -1, -2: last day, day before it (migration 00004)
   time_minutes    int NOT NULL CHECK (time_minutes BETWEEN 0 AND 1439),
   enabled         boolean NOT NULL,
   created_at      timestamptz NOT NULL,

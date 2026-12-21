@@ -657,7 +657,8 @@ components:
         id: {type: string, format: uuid}
         property_id: {type: string, format: uuid}
         type: {type: string, enum: [readings, payment]}
-        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        # 1-28, or -1 (last day of the month) / -2 (the day before it); 0 is not used.
+        day_of_month: {type: integer, minimum: -2, maximum: 28}
         time_minutes: {type: integer, minimum: 0, maximum: 1439}
         enabled: {type: boolean}
         created_at: {type: string, format: date-time}
