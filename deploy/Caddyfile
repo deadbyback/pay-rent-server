@@ -1,0 +1,9 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	# Caddy adds X-Forwarded-For; the API trusts it (PAYRENT_TRUST_PROXY_HEADERS).
+	reverse_proxy api:8080
+}

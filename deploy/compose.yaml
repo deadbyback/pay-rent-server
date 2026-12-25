@@ -1,0 +1,76 @@
+# Production stack: Caddy (TLS) -> API -> PostgreSQL.
+#
+# Lives in /opt/apparens/deploy on the VPS; the Dockerfile and sources sit one
+# level up (build context `..`). Needs a `.env` (mode 600, see .env.example). Run from this directory:
+#   docker compose --env-file .env build
+#   docker compose --env-file .env up -d
+# Only Caddy publishes ports (80, 443); PostgreSQL and the API stay on the
+# internal network, because Docker bypasses ufw for published ports.
+name: apparens
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: payrent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: payrent
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payrent"]
+      interval: 5s
+      retries: 30
+    networks: [internal]
+
+  migrate:
+    image: &api-image apparens-api:${PAYRENT_RELEASE:-prod}
+    build:
+      context: ..
+      args:
+        VERSION: ${PAYRENT_RELEASE:-prod}
+    command: ["migrate", "up"]
+    environment:
+      PAYRENT_DATABASE_URL: &db-url postgres://payrent:${POSTGRES_PASSWORD}@postgres:5432/payrent?sslmode=disable
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+    networks: [internal]
+
+  api:
+    image: *api-image
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PAYRENT_ENV: prod
+      PAYRENT_HTTP_ADDR: ":8080"
+      PAYRENT_TRUST_PROXY_HEADERS: "true"
+      PAYRENT_DATABASE_URL: *db-url
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data   # certificates: keep, or Let's Encrypt rate limits bite
+      - caddy_config:/config
+    depends_on: [api]
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
