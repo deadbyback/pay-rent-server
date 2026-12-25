@@ -94,23 +94,39 @@ CI (`.github/workflows/ci.yml`) после зелёных проверок на 
    старую версию. Миграции откатом не отменяются: они обязаны быть совместимы
    со старым приложением (`AGENTS.md`).
 
-Один раз нужно настроить:
+Один раз нужно настроить.
 
-- Пакет в GHCR после первой публикации сделать публичным (Package settings →
-  Change visibility): образ содержит только бинарник, а серверу не нужны
-  токены на скачивание. Иначе на сервере понадобится `docker login ghcr.io`.
-- На сервере в `/opt/apparens/deploy/` лежат `deploy.sh` (исполняемый), `compose.yaml`,
+**На сервере** (root-вход отключён, всё через пользователя с sudo):
+
+- В `/opt/apparens/deploy/` лежат `deploy.sh` (root:root, исполняемый), `compose.yaml`,
   `Caddyfile`, а в `.env` задан `API_DOMAIN`. Правки в `deploy/` на сервер
   CI не доставляет: их копируют вручную.
-- Отдельный SSH-ключ только для выкладки: публичная часть в
-  `/root/.ssh/authorized_keys` с ограничением
-  `command="/opt/apparens/deploy/deploy.sh",restrict ssh-ed25519 AAAA…`
-  (ключ может запустить только `deploy.sh`, `deploy.sh` проверяет, что
-  аргумент это 12 символов hex).
-- Секреты окружения `production` в репозитории: `DEPLOY_HOST` (адрес сервера),
-  `DEPLOY_SSH_KEY` (приватная часть), `DEPLOY_KNOWN_HOSTS` (строка хоста из
-  `ssh-keyscan` или `~/.ssh/known_hosts`, сверенная с сервером). В окружении можно
-  включить обязательное подтверждение перед каждой выкладкой.
+- Отдельный пользователь `deploy`: без пароля, без групп `sudo` и `docker`, `.env` ему
+  не читается. В `/etc/sudoers.d/91-deploy` одна строка
+  `deploy ALL=(root) NOPASSWD: /opt/apparens/deploy/deploy.sh *`.
+- Отдельная пара ключей только для выкладки. В `/home/deploy/.ssh/authorized_keys`
+  (владелец root, пользователь `deploy` его не меняет) одна запись:
+  `command="sudo /opt/apparens/deploy/deploy.sh \"$SSH_ORIGINAL_COMMAND\"",restrict ssh-ed25519 AAAA… apparens-ci-deploy`.
+  Ключ может запустить только `deploy.sh` с одним аргументом (`restrict`: нет
+  терминала, проброса портов и агента); `deploy.sh` пропускает только 12 символов
+  hex. Проверка: `ssh -i <ключ> deploy@<сервер> ls` печатает `usage: …` и ничего не
+  выполняет.
+
+**В GitHub** (репозиторий → Settings):
+
+- Environments → `production`: включить **Required reviewers** (вы сами), тогда
+  каждая выкладка ждёт подтверждения. Secrets этого окружения: `DEPLOY_HOST`
+  (адрес сервера), `DEPLOY_SSH_KEY` (приватная часть ключа выкладки целиком, с
+  строками `BEGIN`/`END`), `DEPLOY_KNOWN_HOSTS` (строка ed25519 сервера из
+  `~/.ssh/known_hosts`, отпечаток сверить с сервером).
+- Пакет в GHCR должен быть публичным (Packages → pay-rent-server → Package settings →
+  Change visibility): образ содержит только бинарник, серверу не нужен токен на
+  скачивание. Иначе на сервере понадобится `docker login ghcr.io`.
+
+Откат: запустить Deploy с `sha` предыдущей версии (тег образа остаётся в GHCR)
+или на сервере `sudo /opt/apparens/deploy/deploy.sh <sha>`. Если пропал доступ
+выкладки: удалить строку из `authorized_keys` и выпустить новый ключ, пользователь
+`deploy` и правило sudo остаются.
 
 Без CI (запасной путь): `git archive` нового коммита на сервер, `docker compose build`
 в `deploy/` (соберёт тот же тег локально из исходников), затем те же шаги.

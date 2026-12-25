@@ -48,8 +48,9 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           SHA: ${{ steps.tag.outputs.sha }}
-        # The key on the server is bound to a forced command (deploy.sh), so
-        # this only ever runs the rollout of the given tag.
+        # The key belongs to the unprivileged "deploy" account and is bound on the
+        # server to a forced command (sudo deploy.sh), so this only ever runs the
+        # rollout of the given tag.
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            "root@${DEPLOY_HOST}" "$SHA"
+            "deploy@${DEPLOY_HOST}" "$SHA"
