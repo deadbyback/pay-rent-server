@@ -25,17 +25,20 @@
 
 ```sh
 mkdir -p /opt/apparens && cd /opt/apparens
-# исходники на сервер, без deploy key: с рабочей машины
-#   git archive origin/main | ssh <сервер> tar -x -C /opt/apparens
-# (папка deploy/ из ветки с этими файлами должна оказаться в /opt/apparens/deploy)
+# папка deploy/ из репозитория на сервер (без deploy key), с рабочей машины:
+#   git archive origin/main deploy | ssh <сервер> tar -x -C /opt/apparens
 cd deploy
 cp .env.example .env && chmod 600 .env   # заполнить, см. комментарии в файле
-docker build --build-arg VERSION=<короткий sha> -t apparens-api:<короткий sha> ..
+# в .env: PAYRENT_RELEASE=<12 символов sha опубликованного образа>
+docker compose pull api
 ```
 
-В `.env` значение `PAYRENT_RELEASE` должно совпадать с тегом образа
-(`apparens-api:${PAYRENT_RELEASE}`). Ключ подписи токенов:
-`docker run --rm apparens-api:<sha> keygen`. Секреты не печатай в терминал и
+Образ берётся из GHCR (`ghcr.io/deadbyback/pay-rent-server:${PAYRENT_RELEASE}`). Если реестр
+недоступен, `docker compose build` в `deploy/` собирает тот же тег из исходников
+на сервере. Ключ подписи токенов:
+`docker compose run --rm --no-deps --entrypoint /api api keygen` (после того как
+образ скачан; остальные значения `.env` для этой команды не нужны, кроме
+`PAYRENT_RELEASE`, `POSTGRES_PASSWORD`, `API_DOMAIN`, `ACME_EMAIL`). Секреты не печатай в терминал и
 логи.
 
 ```sh
@@ -52,10 +55,41 @@ curl -sS https://<API_DOMAIN>/readyz     # {"status":"ready"}
 
 ## Обновление версии
 
-Пока без CI-образа: выгрузить новый `git archive`, собрать образ с новым тегом,
-поменять `PAYRENT_RELEASE` в `.env`, затем `docker compose run --rm --no-deps migrate`
-(миграции применяются **перед** выкладкой) и `docker compose up -d api`.
-Проверить `/healthz` и `/readyz`, старый образ удалить, когда новый подтверждён.
+CI (`.github/workflows/ci.yml`) после зелёных проверок на `main` собирает образ и
+публикует его в GHCR: `ghcr.io/deadbyback/pay-rent-server:<12 символов sha>` (и
+плавающий тег `main`). Тот же `sha` показывает `/healthz` и `api version`.
+
+Выкладка: workflow **Deploy** (запуск вручную, Actions → Deploy → Run workflow,
+поле `sha` пустое = последний коммит ветки). Он заходит на сервер по SSH и
+запускает `deploy/deploy.sh <sha>`:
+
+1. прописывает `PAYRENT_RELEASE=<sha>` в `.env`, `docker compose pull`;
+2. применяет миграции (`migrate`) **до** запуска новой версии;
+3. пересоздаёт `api` и ждёт, пока `/healthz` не вернёт этот `sha`;
+4. если не дождался — возвращает прежний `PAYRENT_RELEASE` и перезапускает
+   старую версию. Миграции откатом не отменяются: они обязаны быть совместимы
+   со старым приложением (`AGENTS.md`).
+
+Один раз нужно настроить:
+
+- Пакет в GHCR после первой публикации сделать публичным (Package settings →
+  Change visibility): образ содержит только бинарник, а серверу не нужны
+  токены на скачивание. Иначе на сервере понадобится `docker login ghcr.io`.
+- На сервере в `/opt/apparens/deploy/` лежат `deploy.sh` (исполняемый), `compose.yaml`,
+  `Caddyfile`, а в `.env` задан `API_DOMAIN`. Правки в `deploy/` на сервер
+  CI не доставляет: их копируют вручную.
+- Отдельный SSH-ключ только для выкладки: публичная часть в
+  `/root/.ssh/authorized_keys` с ограничением
+  `command="/opt/apparens/deploy/deploy.sh",restrict ssh-ed25519 AAAA…`
+  (ключ может запустить только `deploy.sh`, `deploy.sh` проверяет, что
+  аргумент это 12 символов hex).
+- Секреты окружения `production` в репозитории: `DEPLOY_HOST` (адрес сервера),
+  `DEPLOY_SSH_KEY` (приватная часть), `DEPLOY_KNOWN_HOSTS` (строка хоста из
+  `ssh-keyscan` или `~/.ssh/known_hosts`, сверенная с сервером). В окружении можно
+  включить обязательное подтверждение перед каждой выкладкой.
+
+Без CI (запасной путь): `git archive` нового коммита на сервер, `docker compose build`
+в `deploy/` (соберёт тот же тег локально из исходников), затем те же шаги.
 
 ## Бэкапы
 
