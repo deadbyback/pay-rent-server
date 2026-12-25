@@ -1,0 +1,55 @@
+name: Deploy
+
+# Manual: pick a commit whose image CI has already published and roll it out.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "12-character commit sha of the published image (empty: the commit this run is on)"
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+    # Secrets live in this environment; add required reviewers there if you
+    # want an approval click before every run.
+    environment: production
+    steps:
+      - name: Resolve image tag
+        id: tag
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          sha="${INPUT_SHA:-${GITHUB_SHA::12}}"
+          if ! [[ "$sha" =~ ^[0-9a-f]{12}$ ]]; then
+            echo "sha must be 12 lowercase hex characters, got: $sha" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Roll out
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          SHA: ${{ steps.tag.outputs.sha }}
+        # The key on the server is bound to a forced command (deploy.sh), so
+        # this only ever runs the rollout of the given tag.
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "root@${DEPLOY_HOST}" "$SHA"

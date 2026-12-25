@@ -1,9 +1,12 @@
 # Production stack: Caddy (TLS) -> API -> PostgreSQL.
 #
 # Lives in /opt/apparens/deploy on the VPS; the Dockerfile and sources sit one
-# level up (build context `..`). Needs a `.env` (mode 600, see .env.example). Run from this directory:
-#   docker compose --env-file .env build
-#   docker compose --env-file .env up -d
+# level up (build context `..`). Needs a `.env` (mode 600, see .env.example).
+# Run from this directory:
+#   docker compose up -d
+# The image comes from GHCR (CI publishes every commit on main; tag = the
+# 12-character commit sha). `docker compose build` builds the same tag locally
+# from the sources one level up, for a host without registry access.
 # Only Caddy publishes ports (80, 443); PostgreSQL and the API stay on the
 # internal network, because Docker bypasses ufw for published ports.
 name: apparens
@@ -24,7 +27,7 @@ services:
     networks: [internal]
 
   migrate:
-    image: &api-image apparens-api:${PAYRENT_RELEASE:-prod}
+    image: &api-image ghcr.io/deadbyback/pay-rent-server:${PAYRENT_RELEASE:?set PAYRENT_RELEASE in .env}
     build:
       context: ..
       args:
