@@ -1,9 +1,43 @@
 {
 	email {$ACME_EMAIL}
+	servers {
+		# Slow-client protection (slowloris, stalled uploads).
+		timeouts {
+			read_header 10s
+			read_body 30s
+			write 60s
+			idle 2m
+		}
+	}
 }
 
 {$API_DOMAIN} {
 	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# The API only takes small JSON bodies.
+	request_body {
+		max_size 16MB
+	}
+
+	# Access log to stdout (Docker rotates it). Request headers are dropped
+	# completely, so tokens never reach the log; client IPs do, which are
+	# personal data: do not ship these logs anywhere and keep them short.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			request>headers delete
+			resp_headers delete
+		}
+	}
+
 	# Caddy adds X-Forwarded-For; the API trusts it (PAYRENT_TRUST_PROXY_HEADERS).
 	reverse_proxy api:8080
 }
