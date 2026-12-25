@@ -4,7 +4,6 @@ package auth
 
 import (
 	"context"
-	"crypto/hmac"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -183,20 +182,8 @@ func (s *Service) VerifyEmail(ctx context.Context, rawEmail, code string, dev De
 	codeErr := ErrInvalidCode
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		row, err := q.GetEmailCodeForUpdate(ctx, email)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if !s.now().Before(row.ExpiresAt) || row.Attempts >= maxCodeAttempts {
-			return q.DeleteEmailCode(ctx, email)
-		}
-		if !hmac.Equal(row.CodeHash, hashCode(s.codeSecret, email, code)) {
-			return q.IncrementEmailCodeAttempts(ctx, email)
-		}
-		if err := q.DeleteEmailCode(ctx, email); err != nil {
+		ok, err := s.consumeCode(ctx, q, email, code)
+		if err != nil || !ok {
 			return err
 		}
 		user, isNew, err := findOrCreateUser(ctx, q, "email", email, email, locale)

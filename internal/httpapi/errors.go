@@ -31,6 +31,7 @@ var problems = []struct {
 	{auth.ErrInvalidRequest, problemSpec{http.StatusBadRequest, "invalid_request"}},
 	{auth.ErrRateLimited, problemSpec{http.StatusTooManyRequests, "rate_limited"}},
 	{auth.ErrInvalidCode, problemSpec{http.StatusUnauthorized, "invalid_code"}},
+	{auth.ErrConfirmationFailed, problemSpec{http.StatusForbidden, "invalid_code"}},
 	{auth.ErrInvalidToken, problemSpec{http.StatusUnauthorized, "invalid_token"}},
 	{auth.ErrInvalidRefresh, problemSpec{http.StatusUnauthorized, "invalid_refresh_token"}},
 	{auth.ErrRefreshReused, problemSpec{http.StatusUnauthorized, "refresh_reused"}},
