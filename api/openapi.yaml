@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apparens API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Contract between the Apparens app and server. The app sends
     Accept-Language (en, uk, ru) with every request: it picks the language
@@ -175,6 +175,41 @@ paths:
               schema: {$ref: "#/components/schemas/User"}
         "400": {$ref: "#/components/responses/Problem"}
         "401": {$ref: "#/components/responses/Problem"}
+    delete:
+      summary: Delete the account and its data
+      description: |
+        Irreversible. The caller proves it is the account holder with a
+        one-time code sent to the account's e-mail address: ask for it with
+        POST /v1/auth/email/start (the app uses the address from GET /v1/me;
+        this works for accounts created with Google too, whose address is
+        verified). The code is valid for 10 minutes and 5 attempts, as at
+        sign-in.
+
+        In one transaction the server deletes the user, the e-mail address,
+        every session and sign-in identity, and the user's membership of every
+        property. A property the user owned is deleted with all its rows
+        (meters, readings, statements, photo records...), unless a family
+        member remains: the oldest one then becomes the owner. After the
+        204 every token of the account is invalid. Encrypted server backups
+        keep the data until they expire (up to 6 months).
+
+        Answers 403 invalid_code for a wrong or expired code and 429 when
+        too many attempts come from one address. Neither the response nor the
+        server log carries personal data.
+      operationId: deleteMe
+      tags: [account]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DeleteAccountRequest"}
+      responses:
+        "204": {description: Account deleted}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
   /v1/me/sessions:
     get:
       summary: Devices signed in to the account
@@ -375,6 +410,11 @@ components:
       type: object
       properties:
         locale: {$ref: "#/components/schemas/Locale"}
+    DeleteAccountRequest:
+      type: object
+      required: [code]
+      properties:
+        code: {type: string, pattern: "^[0-9]{6}$", description: Code e-mailed to the account address}
     Session:
       type: object
       required: [id, platform, created_at, last_seen_at, current]

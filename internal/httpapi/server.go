@@ -116,6 +116,16 @@ func (s *server) UpdateMe(ctx context.Context, req gen.UpdateMeRequestObject) (g
 	return gen.UpdateMe200JSONResponse(user(u)), nil
 }
 
+func (s *server) DeleteMe(ctx context.Context, req gen.DeleteMeRequestObject) (gen.DeleteMeResponseObject, error) {
+	if req.Body == nil {
+		return nil, auth.ErrInvalidRequest
+	}
+	if err := s.auth.DeleteAccount(ctx, principal(ctx), req.Body.Code, client(ctx).ip); err != nil {
+		return nil, err
+	}
+	return gen.DeleteMe204Response{}, nil
+}
+
 func (s *server) ListSessions(ctx context.Context, _ gen.ListSessionsRequestObject) (gen.ListSessionsResponseObject, error) {
 	p := principal(ctx)
 	rows, err := s.auth.ListSessions(ctx, p)

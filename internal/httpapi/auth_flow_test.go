@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/deadbyback/pay-rent-server/internal/auth"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi"
 	"github.com/deadbyback/pay-rent-server/internal/httpapi/gen"
@@ -78,6 +80,7 @@ type env struct {
 	h      http.Handler
 	clock  *clock
 	outbox *outbox
+	pool   *pgxpool.Pool
 }
 
 func newEnv(t *testing.T) *env {
@@ -94,7 +97,7 @@ func newEnv(t *testing.T) *env {
 		CodeSecret: []byte("test-secret"), Log: log, Now: clk.now,
 	})
 	h := httpapi.NewRouter(httpapi.Deps{Log: log, DB: pool, Auth: svc, Sync: syncsvc.NewService(pool, log, clk.now), Release: "test"})
-	return &env{t: t, h: h, clock: clk, outbox: box}
+	return &env{t: t, h: h, clock: clk, outbox: box, pool: pool}
 }
 
 type resp struct {
