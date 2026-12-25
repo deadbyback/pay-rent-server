@@ -53,6 +53,30 @@ curl -sS https://<API_DOMAIN>/readyz     # {"status":"ready"}
 `PAYRENT_CODE_SECRET` (32+ символа) и Brevo-ключа, и скажет, чего не хватает
 (`docker compose logs api`).
 
+## Защита хоста и контейнеров
+
+Контейнеры в `compose.yaml`: `no-new-privileges`, `cap_drop: [ALL]` (Caddy:
+только `NET_BIND_SERVICE`), `read_only` для API, миграции и Caddy, лимиты памяти
+и процессов у API и Caddy. Caddy отдаёт HSTS, `nosniff`, `no-referrer`, не
+выдаёт заголовок `Server`, режет медленных клиентов таймаутами и ограничивает
+тело запроса. Access-лог идёт в stdout в JSON без заголовков запроса (токены не
+попадают в лог); в нём есть IP клиентов, это персональные данные: логи никуда
+не отправляем, Docker хранит три файла по 10 МБ.
+
+Хост (настраивается один раз, в репозитории нет конфигов с адресами):
+
+- SSH: `/etc/ssh/sshd_config.d/00-hardening.conf` (`MaxAuthTries 3`,
+  `LoginGraceTime 20`, без X11/agent/TCP-forwarding). Файл с префиксом `00-`
+  читается первым: sshd берёт первое значение параметра. После правок
+  `sshd -t`, `systemctl reload ssh` и проверка нового входа во втором окне.
+- `fail2ban` с jail `sshd` (бан на час, растёт при повторах, свой IP в `ignoreip`).
+- `sysctl` (`/etc/sysctl.d/98-hardening.conf`): без редиректов и source routing,
+  `tcp_syncookies`, `log_martians`.
+- Docker: `live-restore` (контейнеры переживают перезапуск демона) и
+  `no-new-privileges` по умолчанию в `/etc/docker/daemon.json`.
+- Вход по SSH под отдельным пользователем с sudo, `PermitRootLogin no`.
+  Группу `docker` не выдаём: она равна root.
+
 ## Обновление версии
 
 CI (`.github/workflows/ci.yml`) после зелёных проверок на `main` собирает образ и
