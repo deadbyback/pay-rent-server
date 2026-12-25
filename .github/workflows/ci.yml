@@ -54,3 +54,26 @@ jobs:
         run: docker build --build-arg VERSION=${GITHUB_SHA::12} -t pay-rent-server:ci .
       - name: Smoke test
         run: docker run --rm pay-rent-server:ci version
+
+  publish:
+    name: Publish image
+    # Образ уходит в GHCR только из main и только после зелёных проверок.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint-test, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          sha="${GITHUB_SHA::12}"
+          image="ghcr.io/${repo}"
+          docker build --build-arg VERSION="${sha}" -t "${image}:${sha}" -t "${image}:main" .
+          docker run --rm "${image}:${sha}" version
+          docker push "${image}:${sha}"
+          docker push "${image}:main"
