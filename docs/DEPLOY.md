@@ -118,16 +118,34 @@ CI (`.github/workflows/ci.yml`) после зелёных проверок на 
 ## Бэкапы
 
 `backup.sh` делает сжатый `pg_dump` в `/opt/apparens/backups` (права 700),
-хранит 7 дней. Таймер systemd запускает его раз в сутки:
+хранит 7 дней, а если есть `/opt/apparens/restic.env`, ещё и кладёт зашифрованную
+копию во внешнее S3-совместимое хранилище через `restic` (хранение: 7 дневных,
+4 недельных, 6 месячных копий, затем `restic check`). Таймер systemd запускает
+всё раз в сутки:
 
 ```sh
-install -m 750 deploy/backup.sh /opt/apparens/backup.sh
+apt-get install -y restic
+install -m 750 deploy/backup.sh deploy/restic-setup.sh deploy/restore-test.sh /opt/apparens/
 install -m 644 deploy/apparens-backup.service deploy/apparens-backup.timer /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now apparens-backup.timer
 systemctl start apparens-backup.service    # пробный запуск
 ```
 
-Бэкапы лежат на том же сервере: при потере VPS пропадают вместе с ним.
-Выгрузка во внешнее хранилище и проверка восстановления — отдельная задача.
-Восстановление: `gunzip -c файл.sql.gz | docker exec -i apparens-postgres-1 psql -U payrent -d payrent`
+Внешнее хранилище настраивается один раз: в Cloudflare R2 бакет в юрисдикции ЕС
+и API-токен с правом чтения и записи **только на этот бакет**, затем на сервере
+`sudo bash /opt/apparens/restic-setup.sh`. Скрипт спрашивает адрес, бакет, ключи и
+парольную фразу без эха и пишет их только в `restic.env` (права 600, владелец root),
+после чего делает `restic init`. Парольную фразу храни ещё и вне сервера: без неё
+копии не прочитать. Ключи и фраза не попадают ни в репозиторий, ни в логи.
+
+Проверка восстановления раз в месяц (поднимает отдельный контейнер PostgreSQL
+без сети, прод-базу не трогает):
+
+```sh
+sudo bash /opt/apparens/restore-test.sh
+```
+
+Ручное восстановление из локального файла:
+`gunzip -c файл.sql.gz | docker exec -i apparens-postgres-1 psql -U payrent -d payrent`
 в пустую базу.
+
