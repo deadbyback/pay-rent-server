@@ -27,7 +27,7 @@ func (s *Service) DeleteAccount(ctx context.Context, p Principal, code, ip strin
 	if !validCodeFormat(code) {
 		return ErrInvalidRequest
 	}
-	if !s.signInsPerIP.allow(ip) {
+	if !s.allowSignIn(ip) {
 		return ErrRateLimited
 	}
 

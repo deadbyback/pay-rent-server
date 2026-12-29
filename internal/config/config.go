@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -50,6 +51,10 @@ type Config struct {
 	BrevoAPIKey  string
 	MailFrom     string
 	MailFromName string
+	// MailDailyLimit caps the sign-in code e-mails the server sends per 24
+	// hours (the mail provider's quota is shared by everybody). Zero means
+	// the built-in default.
+	MailDailyLimit int
 }
 
 // Load reads the configuration from the environment.
@@ -94,6 +99,14 @@ func load(getenv func(string) string) (Config, error) {
 	cfg.BrevoAPIKey = getenv("PAYRENT_BREVO_API_KEY")
 	cfg.MailFrom = getenv("PAYRENT_MAIL_FROM")
 	cfg.MailFromName = withDefault(getenv("PAYRENT_MAIL_FROM_NAME"), "Apparens")
+
+	if raw := strings.TrimSpace(getenv("PAYRENT_MAIL_DAILY_LIMIT")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			errs = append(errs, errors.New("PAYRENT_MAIL_DAILY_LIMIT must be a positive whole number"))
+		}
+		cfg.MailDailyLimit = n
+	}
 
 	switch cfg.Mailer {
 	case "log":

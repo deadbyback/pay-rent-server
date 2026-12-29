@@ -223,3 +223,50 @@ func TestMaxAge(t *testing.T) {
 		t.Error("max-age not parsed")
 	}
 }
+
+func TestClientKeys(t *testing.T) {
+	cases := []struct{ ip, addr, network string }{
+		{"203.0.113.7", "203.0.113.7", "203.0.113.0/24"},
+		{"::ffff:203.0.113.7", "203.0.113.7", "203.0.113.0/24"},
+		{"2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64", "2001:db8:1::/48"},
+		{"2001:db8:1:2:ffff::1", "2001:db8:1:2::/64", "2001:db8:1::/48"},
+		{"fe80::1%eth0", "fe80::/64", "fe80::/48"},
+		{"", "unknown", "unknown"},
+		{"garbage", "unknown", "unknown"},
+	}
+	for _, c := range cases {
+		addr, network := clientKeys(c.ip)
+		if addr != c.addr || network != c.network {
+			t.Errorf("clientKeys(%q) = %q, %q; want %q, %q", c.ip, addr, network, c.addr, c.network)
+		}
+	}
+}
+
+func TestEmailLimitKey(t *testing.T) {
+	cases := map[string]string{
+		"user@example.com":        "user@example.com",
+		"user+tag@example.com":    "user@example.com",
+		"user+a+b@example.com":    "user@example.com",
+		"us.er@example.com":       "us.er@example.com", // dots count outside Gmail
+		"u.s.e.r+x@gmail.com":     "user@gmail.com",
+		"user@googlemail.com":     "user@gmail.com",
+		"+odd@example.com":        "+odd@example.com", // no name before the tag: leave as is
+		"user@sub.gmail.com":      "user@sub.gmail.com",
+		"first.last@gmail.com":    "firstlast@gmail.com",
+		"first.last@notgmail.com": "first.last@notgmail.com",
+		"not-an-address":          "not-an-address",
+	}
+	for in, want := range cases {
+		if got := emailLimitKey(in); got != want {
+			t.Errorf("emailLimitKey(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestLimiterDoesNotWaveThroughAnEmptyKey(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	l := newLimiter(1, time.Hour, func() time.Time { return now })
+	if !l.allow("") || l.allow("") {
+		t.Error("an empty key must be limited like any other")
+	}
+}

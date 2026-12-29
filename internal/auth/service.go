@@ -83,7 +83,24 @@ type Config struct {
 	CodeSecret []byte
 	Log        *slog.Logger
 	Now        func() time.Time
+	// MailDailyLimit caps the code e-mails the whole server sends per 24 hours,
+	// to stay under the mail provider's quota. Zero means DefaultMailDailyLimit.
+	MailDailyLimit int
 }
+
+// Limits on sign-in requests (documented in api/openapi.yaml).
+const (
+	codesPerEmailHour     = 5   // per mailbox, "+tag" and Gmail dots folded
+	codesPerIPHour        = 20  // per client address (IPv6: /64)
+	codesPerIPPerDay      = 40  // per client address
+	codesPerNetworkPerDay = 120 // per network: IPv4 /24, IPv6 /48
+	signInsPerIPHour      = 60  // code checks and Google sign-ins per client address
+	day                   = 24 * time.Hour
+
+	// DefaultMailDailyLimit is the daily cap on code e-mails for the whole
+	// server: the free Brevo plan sends 300 a day and a little is left over.
+	DefaultMailDailyLimit = 250
+)
 
 // Service is the sign-in and session logic.
 type Service struct {
@@ -96,9 +113,15 @@ type Service struct {
 	log        *slog.Logger
 	now        func() time.Time
 
-	codesPerEmail *limiter // codes sent to one address
-	codesPerIP    *limiter // code requests from one IP
-	signInsPerIP  *limiter // code checks and Google sign-ins from one IP
+	// Limits on code e-mails. The mail provider has a daily quota that is
+	// shared by everybody, so the limits nest: one mailbox, one client, one
+	// network, and the whole server per day.
+	codesPerEmail      *limiter // codes sent to one mailbox, per hour
+	codesPerIP         *limiter // code requests from one client address, per hour
+	codesPerIPDay      *limiter // ... and per day
+	codesPerNetworkDay *limiter // code requests from one network (/24, IPv6 /48), per day
+	codesPerDay        *limiter // all codes sent by the server, per day
+	signInsPerIP       *limiter // code checks and Google sign-ins from one IP
 }
 
 // NewService builds the service.
@@ -107,18 +130,25 @@ func NewService(c Config) *Service {
 	if now == nil {
 		now = time.Now
 	}
+	dailyCodes := c.MailDailyLimit
+	if dailyCodes <= 0 {
+		dailyCodes = DefaultMailDailyLimit
+	}
 	return &Service{
-		pool:          c.Pool,
-		q:             store.New(c.Pool),
-		tokens:        c.Tokens,
-		google:        c.Google,
-		mailer:        c.Mailer,
-		codeSecret:    c.CodeSecret,
-		log:           c.Log,
-		now:           now,
-		codesPerEmail: newLimiter(5, time.Hour, now),
-		codesPerIP:    newLimiter(20, time.Hour, now),
-		signInsPerIP:  newLimiter(60, time.Hour, now),
+		pool:               c.Pool,
+		q:                  store.New(c.Pool),
+		tokens:             c.Tokens,
+		google:             c.Google,
+		mailer:             c.Mailer,
+		codeSecret:         c.CodeSecret,
+		log:                c.Log,
+		now:                now,
+		codesPerEmail:      newLimiter(codesPerEmailHour, time.Hour, now),
+		codesPerIP:         newLimiter(codesPerIPHour, time.Hour, now),
+		codesPerIPDay:      newLimiter(codesPerIPPerDay, day, now),
+		codesPerNetworkDay: newLimiter(codesPerNetworkPerDay, day, now),
+		codesPerDay:        newLimiter(dailyCodes, day, now),
+		signInsPerIP:       newLimiter(signInsPerIPHour, time.Hour, now),
 	}
 }
 
@@ -143,7 +173,7 @@ func (s *Service) StartEmail(ctx context.Context, rawEmail, locale, ip string) e
 	if !ok {
 		return ErrInvalidEmail
 	}
-	if !s.codesPerIP.allow(ip) || !s.codesPerEmail.allow(email) {
+	if !s.allowCode(ip, email) {
 		return ErrRateLimited
 	}
 	code, err := newCode()
@@ -164,6 +194,19 @@ func (s *Service) StartEmail(ctx context.Context, rawEmail, locale, ip string) e
 	return nil
 }
 
+// allowCode counts one code request against every limit, cheapest scope
+// first. A request that is turned away by a narrow limit does not use up the
+// server-wide daily allowance of e-mails, and one that reaches the daily
+// limit has already been counted against its own client and mailbox.
+func (s *Service) allowCode(ip, email string) bool {
+	addr, network := clientKeys(ip)
+	return s.codesPerIP.allow(addr) &&
+		s.codesPerIPDay.allow(addr) &&
+		s.codesPerNetworkDay.allow(network) &&
+		s.codesPerEmail.allow(emailLimitKey(email)) &&
+		s.codesPerDay.allow("all")
+}
+
 // VerifyEmail signs in with an emailed code, creating the account on first
 // use.
 func (s *Service) VerifyEmail(ctx context.Context, rawEmail, code string, dev Device, locale, ip string) (Result, error) {
@@ -174,7 +217,7 @@ func (s *Service) VerifyEmail(ctx context.Context, rawEmail, code string, dev De
 	if !validCodeFormat(code) || !validDevice(dev) {
 		return Result{}, ErrInvalidRequest
 	}
-	if !s.signInsPerIP.allow(ip) {
+	if !s.allowSignIn(ip) {
 		return Result{}, ErrRateLimited
 	}
 
@@ -211,7 +254,7 @@ func (s *Service) SignInGoogle(ctx context.Context, idToken string, dev Device, 
 	if idToken == "" || !validDevice(dev) {
 		return Result{}, ErrInvalidRequest
 	}
-	if !s.signInsPerIP.allow(ip) {
+	if !s.allowSignIn(ip) {
 		return Result{}, ErrRateLimited
 	}
 	id, err := s.google.Verify(ctx, idToken)
@@ -485,4 +528,11 @@ func validDevice(d Device) bool {
 		return false
 	}
 	return d.SchemaVersion == nil || *d.SchemaVersion >= 1
+}
+
+// allowSignIn counts one code check or Google sign-in against the client's
+// hourly allowance.
+func (s *Service) allowSignIn(ip string) bool {
+	addr, _ := clientKeys(ip)
+	return s.signInsPerIP.allow(addr)
 }
