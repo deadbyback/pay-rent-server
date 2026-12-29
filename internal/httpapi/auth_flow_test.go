@@ -84,6 +84,16 @@ type env struct {
 }
 
 func newEnv(t *testing.T) *env {
+	return newEnvWith(t, envOptions{})
+}
+
+// envOptions tunes the server under test.
+type envOptions struct {
+	trustProxyHeaders bool // take the client IP from X-Forwarded-For, as behind Caddy
+	mailDailyLimit    int  // zero: the server's default
+}
+
+func newEnvWith(t *testing.T, o envOptions) *env {
 	pool := testdb.Open(t, "test_httpapi_auth")
 	clk := &clock{t: time.Now().UTC()}
 	tokens, err := auth.NewTokenIssuer(make([]byte, 32), clk.now)
@@ -95,8 +105,12 @@ func newEnv(t *testing.T) *env {
 	svc := auth.NewService(auth.Config{
 		Pool: pool, Tokens: tokens, Google: fakeGoogle{}, Mailer: box,
 		CodeSecret: []byte("test-secret"), Log: log, Now: clk.now,
+		MailDailyLimit: o.mailDailyLimit,
 	})
-	h := httpapi.NewRouter(httpapi.Deps{Log: log, DB: pool, Auth: svc, Sync: syncsvc.NewService(pool, log, clk.now), Release: "test"})
+	h := httpapi.NewRouter(httpapi.Deps{
+		Log: log, DB: pool, Auth: svc, Sync: syncsvc.NewService(pool, log, clk.now), Release: "test",
+		TrustProxyHeaders: o.trustProxyHeaders,
+	})
 	return &env{t: t, h: h, clock: clk, outbox: box, pool: pool}
 }
 

@@ -51,8 +51,20 @@ paths:
       summary: Send a one-time sign-in code by email
       description: |
         Always answers 204 for a well-formed address, whether or not an
-        account exists. A new code replaces the previous one. Limits: 5 codes
-        per address per hour, 20 requests per IP per hour.
+        account exists. A new code replaces the previous one.
+
+        Every e-mail costs part of the mail provider's daily quota, which is
+        shared by all users, so requests are limited at several levels. Over
+        any of them the answer is 429 rate_limited and no e-mail is sent:
+        - 5 codes per mailbox per hour. The address is compared without
+          upper case, without a "+tag" suffix (user+1@ and user+2@ are one
+          mailbox) and, for Gmail, without dots (googlemail.com is gmail.com);
+        - 20 requests per client per hour and 40 per day;
+        - 120 requests per day from one network (IPv4 /24, IPv6 /48);
+        - a ceiling on all codes the server sends per 24 hours
+          (PAYRENT_MAIL_DAILY_LIMIT, 250 by default).
+        A client is one IPv4 address or one IPv6 /64. Requests whose address
+        the server cannot determine share one allowance of their own.
       operationId: startEmailSignIn
       tags: [auth]
       parameters:
@@ -71,7 +83,14 @@ paths:
       summary: Sign in with the emailed code
       description: |
         Creates the account on first sign-in. A code is valid for 10 minutes
-        and 5 attempts.
+        and 5 attempts: after five wrong tries it is spent, even if the next
+        one is right, and the only way to get another is a new code from
+        /v1/auth/email/start (5 an hour per mailbox), so at most 25 guesses an
+        hour are possible against one address, from however many IPs.
+
+        Also limited to 60 checks per client per hour (shared with
+        /v1/auth/google and DELETE /v1/me); over it the answer is 429
+        rate_limited and the code keeps its attempts.
       operationId: verifyEmailSignIn
       tags: [auth]
       requestBody:
@@ -193,9 +212,10 @@ paths:
         204 every token of the account is invalid. Encrypted server backups
         keep the data until they expire (up to 6 months).
 
-        Answers 403 invalid_code for a wrong or expired code and 429 when
-        too many attempts come from one address. Neither the response nor the
-        server log carries personal data.
+        Answers 403 invalid_code for a wrong or expired code and 429
+        rate_limited when the limits of /v1/auth/email/verify (60 checks per
+        client per hour) apply. Neither the response nor the server log
+        carries personal data.
       operationId: deleteMe
       tags: [account]
       security: [{bearerAuth: []}]

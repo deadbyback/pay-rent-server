@@ -24,11 +24,13 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadErrors(t *testing.T) {
 	tests := map[string]map[string]string{
-		"missing database":  {},
-		"unknown env":       {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_ENV": "staging"},
-		"bad shutdown time": {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_SHUTDOWN_TIMEOUT": "soon"},
-		"bad signing key":   {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_JWT_SIGNING_KEY": "c2hvcnQ="},
-		"brevo without key": {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_MAILER": "brevo"},
+		"missing database":        {},
+		"unknown env":             {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_ENV": "staging"},
+		"bad shutdown time":       {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_SHUTDOWN_TIMEOUT": "soon"},
+		"bad signing key":         {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_JWT_SIGNING_KEY": "c2hvcnQ="},
+		"mail limit not a number": {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_MAIL_DAILY_LIMIT": "many"},
+		"mail limit zero":         {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_MAIL_DAILY_LIMIT": "0"},
+		"brevo without key":       {"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_MAILER": "brevo"},
 		"prod without secrets": {
 			"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_ENV": "prod",
 		},
@@ -63,5 +65,16 @@ func TestLoadProd(t *testing.T) {
 	}
 	if len(cfg.JWTSigningKey) != 32 || len(cfg.GoogleClientIDs) != 2 || cfg.GoogleClientIDs[0] != "a.apps.googleusercontent.com" {
 		t.Errorf("unexpected config: %+v", cfg)
+	}
+}
+
+func TestMailDailyLimit(t *testing.T) {
+	cfg, err := load(env(map[string]string{"PAYRENT_DATABASE_URL": "postgres://x"}))
+	if err != nil || cfg.MailDailyLimit != 0 {
+		t.Fatalf("default: limit = %d, err = %v (0 means the built-in default)", cfg.MailDailyLimit, err)
+	}
+	cfg, err = load(env(map[string]string{"PAYRENT_DATABASE_URL": "postgres://x", "PAYRENT_MAIL_DAILY_LIMIT": " 120 "}))
+	if err != nil || cfg.MailDailyLimit != 120 {
+		t.Fatalf("limit = %d, err = %v", cfg.MailDailyLimit, err)
 	}
 }

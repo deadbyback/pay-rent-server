@@ -78,6 +78,7 @@ go run ./cmd/api serve
 | `PAYRENT_CODE_SECRET` | dev-значение | секрет HMAC для кодов из писем, от 32 символов в prod |
 | `PAYRENT_GOOGLE_CLIENT_IDS` | — | OAuth client ID (web/server), через запятую; пусто — вход через Google выключен |
 | `PAYRENT_MAILER` | `log` | `log` (только локально, код в логе) или `brevo` |
+| `PAYRENT_MAIL_DAILY_LIMIT` | `250` | потолок писем с кодами в сутки на весь сервер; ставь чуть ниже квоты тарифа почтового провайдера (у бесплатного Brevo 300) |
 | `PAYRENT_BREVO_API_KEY`, `PAYRENT_MAIL_FROM`, `PAYRENT_MAIL_FROM_NAME` | —, —, `Apparens` | отправка писем через Brevo |
 
 ## Тесты и линт

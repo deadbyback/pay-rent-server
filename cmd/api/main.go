@@ -173,6 +173,8 @@ func newAuthService(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) (*a
 		Mailer:     mailer,
 		CodeSecret: cfg.CodeSecret,
 		Log:        log,
+
+		MailDailyLimit: cfg.MailDailyLimit,
 	}), nil
 }
 
