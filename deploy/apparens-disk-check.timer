@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly Apparens disk space check
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

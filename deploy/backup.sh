@@ -2,7 +2,17 @@
 # Daily compressed pg_dump (7 days kept locally) and, when /opt/apparens/restic.env
 # exists, an encrypted copy in off-site S3-compatible storage via restic.
 # Set the off-site side up once with restic-setup.sh; check it with restore-test.sh.
+# When /opt/apparens/monitoring.env sets HC_BACKUP_URL, the run reports to
+# Healthchecks.io: "start" first, then a success ping only after every step below
+# (dump, off-site copy, prune, check) passed, or "fail" on any error. A run that
+# never happens sends nothing, and Healthchecks alerts on the missing ping.
 set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+MONITORING_ENV=${MONITORING_ENV:-/opt/apparens/monitoring.env}
+if [ -f "$MONITORING_ENV" ]; then set -a; . "$MONITORING_ENV"; set +a; fi
+HC_BACKUP_URL=${HC_BACKUP_URL:-}
+"$HERE/hc-ping.sh" "$HC_BACKUP_URL" start
+trap 'rc=$?; if [ "$rc" -eq 0 ]; then "$HERE/hc-ping.sh" "$HC_BACKUP_URL"; else "$HERE/hc-ping.sh" "$HC_BACKUP_URL" fail "backup.sh exited with $rc"; fi' EXIT
 DIR=${BACKUP_DIR:-/opt/apparens/backups}
 OFFSITE_ENV=${RESTIC_ENV:-/opt/apparens/restic.env}
 TS=$(date -u +%Y%m%dT%H%M%SZ)
