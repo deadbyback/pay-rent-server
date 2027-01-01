@@ -2,6 +2,7 @@ package sync_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -165,5 +166,45 @@ func TestConcurrentPushesToOneProperty(t *testing.T) {
 	var owners int
 	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM property_members WHERE property_id = $1 AND role = 'owner'`, q).Scan(&owners); err != nil || owners != 1 {
 		t.Fatalf("owners = %d, %v", owners, err)
+	}
+}
+
+// The app keeps property_id in a NOT NULL column: a meter sent back without
+// it stops the app's sync.
+func TestSentMeterRowsCarryPropertyID(t *testing.T) {
+	e := newEnv(t)
+	alex := e.user("alex@example.com")
+	p, m := newID(), newID()
+	e.push(alex, change("properties", propertyRow(p, "Flat", time.Minute)), change("meters", meterRow(m, p, time.Minute)))
+
+	propertyOf := func(raw json.RawMessage) any {
+		t.Helper()
+		var row map[string]any
+		if err := json.Unmarshal(raw, &row); err != nil {
+			t.Fatal(err)
+		}
+		return row["property_id"]
+	}
+
+	changes, _ := e.pullAll(alex, "", 100)
+	var pulled bool
+	for _, c := range changes {
+		if c.Table != "meters" {
+			continue
+		}
+		pulled = true
+		if got := propertyOf(c.Row); got != p.String() {
+			t.Fatalf("pulled meter property_id = %v, want %s", got, p)
+		}
+	}
+	if !pulled {
+		t.Fatal("meter not pulled")
+	}
+
+	// An older copy is stale; the answer carries the server's row.
+	res := e.push(alex, change("meters", meterRow(m, p, 0)))
+	e.wantStatus(res[0], syncsvc.Stale, "")
+	if got := propertyOf(res[0].ServerRow); got != p.String() {
+		t.Fatalf("server_row property_id = %v, want %s", got, p)
 	}
 }
