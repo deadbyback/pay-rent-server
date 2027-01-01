@@ -77,8 +77,10 @@ func bigNull(name string) column { return column{name: name, kind: kBigInt, null
 
 var chargeKinds = []string{"per_unit", "per_area", "fixed", "per_person", "per_capacity"}
 
-// tables in push and pull order.
-var tables = []*table{
+// tables in push and pull order. prepare finishes them here, in the
+// initializer, because other package-level values (the queries, the pull SQL)
+// are built from them and Go may initialize those before any later variable.
+var tables = prepare([]*table{
 	{
 		name: "properties", ownProperty: false,
 		cols: []column{
@@ -196,15 +198,23 @@ var tables = []*table{
 			uNull("photo_id", "photos"),
 		},
 	},
-}
+})
 
-var tableByName = func() map[string]*table {
-	m := make(map[string]*table, len(tables))
-	for i, t := range tables {
+// prepare sets each table's rank and gives the tables that carry their
+// property a property_id column.
+func prepare(list []*table) []*table {
+	for i, t := range list {
 		t.rank = i
 		if t.ownProperty {
 			t.cols = append([]column{u("property_id", "")}, t.cols...)
 		}
+	}
+	return list
+}
+
+var tableByName = func() map[string]*table {
+	m := make(map[string]*table, len(tables))
+	for _, t := range tables {
 		m[t.name] = t
 	}
 	return m
