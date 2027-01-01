@@ -165,3 +165,61 @@ sudo bash /opt/apparens/restore-test.sh
 `gunzip -c файл.sql.gz | docker exec -i apparens-postgres-1 psql -U payrent -d payrent`
 в пустую базу.
 
+## Мониторинг и оповещения
+
+Три независимых сигнала, чтобы узнавать о проблеме раньше пользователей. В
+репозитории нет адресов мониторов и токенов: они лежат в самих сервисах и в
+`/opt/apparens/monitoring.env` на сервере.
+
+| Что ловим | Чем | Как работает |
+|---|---|---|
+| API недоступен | монитор доступности Sentry (проект `pay-rent-server`, «API healthz») | раз в минуту `GET /healthz`; «лежит» после 3 неудач подряд, «ожил» после 2 успехов; письмо участникам организации |
+| Бэкап не выполнился | [Healthchecks.io](https://healthchecks.io), проверка «backup» | `backup.sh` шлёт `start`, после всех шагов (дамп, копия в R2, очистка, `restic check`) успех, при любой ошибке `fail`; нет сигнала больше суток + запас — письмо |
+| Диск заполнен | Healthchecks.io, проверка «disk» | `disk-check.sh` раз в час: занято ≥ 80 % места или inode — `fail`; нет сигнала больше часа + запас (таймер, сервер или сеть умерли) — письмо |
+
+Ошибки самого приложения идут в Sentry отдельно (DSN в `.env`).
+
+Настройка Healthchecks.io (один раз, делает владелец аккаунта):
+
+1. Создать аккаунт на healthchecks.io, в Integrations проверить, что включена
+   почта.
+2. Проверка `apparens-backup`: Period 1 day, Grace Time 2 hours.
+3. Проверка `apparens-disk`: Period 1 hour, Grace Time 2 hours.
+4. Скопировать Ping URL каждой проверки (вид `https://hc-ping.com/<uuid>`) в файл
+   на сервере. URL — секрет: кто его знает, может отметить проверку «в порядке».
+
+```sh
+sudo install -m 600 /dev/null /opt/apparens/monitoring.env
+sudoedit /opt/apparens/monitoring.env   # две строки, без кавычек:
+#   HC_BACKUP_URL=https://hc-ping.com/<uuid-backup>
+#   HC_DISK_URL=https://hc-ping.com/<uuid-disk>
+```
+
+Установка скриптов (после `apt-get install -y curl`, если его нет):
+
+```sh
+install -m 750 deploy/backup.sh deploy/hc-ping.sh deploy/disk-check.sh /opt/apparens/
+install -m 644 deploy/apparens-disk-check.service deploy/apparens-disk-check.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now apparens-disk-check.timer
+```
+
+Без `monitoring.env` скрипты работают как раньше, просто ничего не отправляют.
+Сбой самого пинга никогда не ломает бэкап.
+
+Проверка, что оповещения доходят:
+
+- Бэкап, успех: `sudo systemctl start apparens-backup.service` → в Healthchecks
+  у «backup» появились `start` и зелёный пинг.
+- Бэкап, сбой: `sudo bash -c '. /opt/apparens/monitoring.env; /opt/apparens/hc-ping.sh "$HC_BACKUP_URL" fail test'`
+  → проверка красная, пришло письмо; следующий успешный запуск вернёт зелёный.
+- Диск: `sudo DISK_THRESHOLD_PCT=1 /opt/apparens/disk-check.sh` → красная проверка
+  «disk» и письмо; обычный `sudo /opt/apparens/disk-check.sh` возвращает зелёный.
+- API: в Sentry у монитора «API healthz» кнопка проверки; настоящий сбой
+  имитировать не нужно. История проверок видна в карточке монитора.
+- Сервер целиком молчит: Healthchecks сам пришлёт письмо, когда не придёт
+  часовой пинг диска.
+
+Что смотреть при тревоге: `systemctl status apparens-backup.service`,
+`journalctl -u apparens-backup -n 50`, `df -h /`, `docker system df`
+(старые образы и журналы Docker — первые кандидаты на очистку:
+`docker image prune -a`).

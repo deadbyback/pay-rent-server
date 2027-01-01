@@ -1,0 +1,6 @@
+[Unit]
+Description=Apparens disk space check
+
+[Service]
+Type=oneshot
+ExecStart=/opt/apparens/disk-check.sh
